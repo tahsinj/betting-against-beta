@@ -26,6 +26,8 @@ All returns and alphas below are in % per month. t-stats are in brackets.
 | Treasury BAB after FP (step 7) | Apr 2012 - Dec 2025 | 165 | Our extension. |
 | FP TED tests (step 8) | Jan 1986 - Mar 2012 | 314 | FP start in Dec 1984. Our TED data (Fed H.15 via WRDS) start in Jan 1986. |
 | NV TED test (step 8) | Jan 1986 - Dec 2019 | 408 | Same as NV Table 4. |
+| TED tests after FP (step 8) | Apr 2012 - Jan 2022 | 118 | Our extension. Stops when the TED data end. Regressions that only use the volatility ratio run to Dec 2025 (165 months). |
+| TED tests on Treasury BAB (step 8) | same as the three rows above | | Our extension. |
 
 The dates are set in `helpers.py` (`FP_START`, `FP_END`, `NV_START`, `NV_END`, `POST_START`, `POST_END`),
 plus `BOND_START` in step 7 and `TED_START` in step 8.
@@ -374,7 +376,57 @@ that do (`bonds_nv_checks_fp_sample`, `bonds_nv_checks_post_2012`, `bonds_leg_be
 - The "shortest vs longest bucket" version in the tables is a stress case. After 2012 it
   needs over 100x leverage, so its returns there mean nothing.
 
-## 7. Things for the group to check
+## 7. Our extension: the TED tests after 2012 and on Treasury BAB (step 8)
+
+Not from either paper. FP only use Treasuries inside their pooled "all assets"
+regressions, and NV only look at stocks. Step 8 runs the same five tables again on
+stocks after 2012 (`ted_*_post_2012`) and on the Treasury BAB from step 7, before and
+after 2012 (`ted_bonds_*`). For bonds, "market" is the equal weighted bond market, the
+dispersion is across the seven buckets' betas, the volatility ratio is 12 month / 60
+month bond market volatility (matching the windows of the bond betas), and the realized
+beta of each leg is a plain one-month beta from daily bond returns priced off the daily
+Fed curve. After 2012 we use 12 Newey-West lags instead of 60 because the sample is short.
+
+| | Stocks, FP / NV sample | Stocks, after 2012 | Bonds, FP / NV sample | Bonds, after 2012 |
+|---|---|---|---|---|
+| FP Table 9 (1): lagged TED | -0.026 [-4.62] | -0.036 [-1.57] | 0.001 [0.80] | 0.012 [2.18] |
+| FP Table 9 (1): change in TED | -0.023 [-2.35] | -0.040 [-1.87] | 0.003 [1.66] | 0.019 [3.55] |
+| FP Table 10A: std of betas, high minus low TED vol | -0.01 [-0.29] | -0.03 [-1.30] | -0.13 [-2.14] | -0.15 [-2.62] |
+| FP Table 10D: BAB beta, high minus low TED vol | 0.29 [1.89] | 0.06 [0.33] | -0.13 [-1.02] | 0.06 [0.25] |
+| NV Table 4A (1): TED vol on FP-beta spread | -0.02 [-1.79] | -0.03 [-2.93] | -0.13 [-3.28] | -0.05 [-1.85] |
+| NV Table 4A (4): vol ratio, adj. R2 | -0.12 [-4.73], 60.3% | -0.13 [-6.73], 71.0% | -0.06 [-1.52], 3.3% | -0.16 [-4.75], 39.5% |
+| NV Table 4A (5): TED vol with vol ratio | 0.02 [1.40] | -0.01 [-1.71] | -0.13 [-3.46] | -0.03 [-1.42] |
+| NV Table 4B (1): TED vol on realized spread | -0.05 [-1.67] | -0.01 [-0.17] | -0.09 [-2.19] | -0.04 [-2.62] |
+| NV Table 4B (4): FP-beta spread on realized spread, adj. R2 | -0.05 [-1.58] | 0.02 [0.56], -0.2% | 0.23 [9.07], 53.8% | 0.17 [4.70], 30.3% |
+
+**Stocks after 2012.** NV's point holds again. The volatility ratio explains 71% of
+the FP-beta spread, and the TED spread adds nothing once it is in. FP-betas still
+compress a little when TED volatility is high (-0.03 to -0.06), but it is not
+significant, and BAB's market beta doesn't rise in those months. The FP-beta spread
+again tells us nothing about next month's realized spread. BAB still does worse when
+TED goes up (Table 9), with the same sign as FP but only significant once the
+controls in column 2 are added.
+
+**Treasuries look different.**
+
+- The betas of the bond buckets really do compress when TED volatility is high: the
+  dispersion falls in both samples (t of -2.1 to -3.2 across the three measures), and
+  the realized beta spread of the legs falls as well (Table 4B (1)).
+- Unlike for stocks, this is not the FP-beta bias. The volatility ratio explains little
+  of the bond FP-beta spread before 2019 (3.3%), and TED volatility stays significant
+  with it in the regression. Bond FP-betas are also good forecasts of the legs' realized
+  betas (R2 54%), because Treasuries trade every day and their correlations are stable.
+- But the rest of FP's story doesn't show up in Treasury BAB returns. Its bond beta
+  doesn't rise in high TED volatility months (-0.13, wrong sign), and BAB doesn't lose
+  money when TED rises. After 2012 it actually earns more when TED rises (positive and
+  significant), the opposite of FP's prediction.
+- A likely reason: when TED volatility is high (1987, 1998, 2001, 2008), the Fed is
+  usually cutting rates fast, so short-term yields move a lot. That raises the
+  volatility of short bonds relative to long ones, which compresses the betas across
+  maturities. It is a yield curve effect, not necessarily a sign that investors are
+  funding constrained.
+
+## 8. Things for the group to check
 
 - The report should state FP's assumptions and our choices that differ from the papers
   (section 4 "Differences from NV", Newey-West t-stats, the 1931 start).
@@ -387,3 +439,6 @@ that do (`bonds_nv_checks_fp_sample`, `bonds_nv_checks_post_2012`, `bonds_leg_be
   bucket portfolios, the no-shrinkage choice, and 15 years for the last bucket?
 - FP Table 10A (beta compression) does not replicate in our data. Worth a paragraph in
   the report, since it supports NV's argument.
+- Section 7: in bonds the betas do compress, but Treasury BAB returns don't act the way
+  FP predict. Is the yield curve explanation convincing, and do we want it in the report
+  or the talk?

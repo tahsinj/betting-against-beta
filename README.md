@@ -52,8 +52,8 @@ Run the steps in order. Each one reads the output of the previous steps from `da
 | `step4_replication.py` | FP tables for 1931 to March 2012 and comparison with AQR's BAB | tables 1-3, figures 1-2 |
 | `step5_novy_marx_velikov.py` | NV tests on their sample (1968-2019) | `nv_test*` tables, figures 3, 4, 6 |
 | `step6_post_publication.py` | Before vs after FP's sample (April 2012 to 2025) | `post_*` tables, figure 5 |
-| `step7_treasury_bab.py` | BAB in US Treasuries (FP Table 6) and NV style checks on it, before and after 2012 | `bonds_*` tables, figure 7 |
-| `step8_ted_spread.py` | TED spread tests: FP Tables 9 and 10, NV Table 4 | `ted_*` tables |
+| `step7_treasury_bab.py` | BAB in US Treasuries (FP Table 6) and NV style checks on it, before and after 2012 | `bonds_*` tables, figure 7, `data/treasury_*.parquet` |
+| `step8_ted_spread.py` | TED spread tests: FP Tables 9 and 10, NV Table 4, on stocks and Treasury BAB, before and after 2012 | `ted_*` and `ted_bonds_*` tables |
 
 See `REPLICATION_NOTES.md` for what was implemented from each paper, what was left out, and our numbers next to the published ones.
 
@@ -76,4 +76,4 @@ Step 1 is the slow one (loads all of the daily file, roughly 1-2 GB of memory).
 - Abdi-Ranaldo spreads give lower costs than NV report. NV's method is built on Hasbrouck's Gibbs estimates, so `nv_test4b` redoes the costs with those for 1968-2009 (the years they cover). Gibbs costs for BAB come out about 50% higher, close to what NV's numbers imply for the same years.
 - Alphas use Newey-West standard errors with 6 lags. NV's published t-stats turn out to be plain OLS ones, see `nv_tstats_nw_vs_ols`. FP5 = Carhart + Pastor-Stambaugh traded liquidity factor (starts 1968). FF5/FF6 start in July 1963.
 - Treasury buckets are par bonds priced off the Fed curve at the middle of each CRSP maturity bucket (we don't have CRSP Treasuries). Bond betas use monthly data like FP and are not shrunk.
-- The TED spread data start in January 1986 (FP's start in December 1984) and end in January 2022.
+- The TED spread data start in January 1986 (FP's start in December 1984) and end in January 2022. After 2012 the TED tests use 12 Newey-West lags instead of 60 because the sample is short.
