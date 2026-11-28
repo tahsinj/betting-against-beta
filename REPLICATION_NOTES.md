@@ -22,8 +22,13 @@ All returns and alphas below are in % per month. t-stats are in brackets.
 | NV tests (step 5) | Jan 1968 - Dec 2019 | 624 | NV's published sample. FF5 factors need to start after July 1963. |
 | Gibbs cost check (step 5) | Jan 1968 - Dec 2009 | 504 | Hasbrouck's estimates stop in 2009. |
 | Post-publication (step 6) | Apr 2012 - Dec 2025 | 165 | Everything after FP's sample. This is our own extension, not from either paper. |
+| Treasury BAB (step 7) | Jul 1964 - Mar 2012 | 573 | FP's Treasury sample is 1952 - Mar 2012, but the Fed yield curve we use starts in June 1961 and the correlations need 3 years first. |
+| Treasury BAB after FP (step 7) | Apr 2012 - Dec 2025 | 165 | Our extension. |
+| FP TED tests (step 8) | Jan 1986 - Mar 2012 | 314 | FP start in Dec 1984. Our TED data (Fed H.15 via WRDS) start in Jan 1986. |
+| NV TED test (step 8) | Jan 1986 - Dec 2019 | 408 | Same as NV Table 4. |
 
-The dates are set in `helpers.py` (`FP_START`, `FP_END`, `NV_START`, `NV_END`, `POST_START`, `POST_END`).
+The dates are set in `helpers.py` (`FP_START`, `FP_END`, `NV_START`, `NV_END`, `POST_START`, `POST_END`),
+plus `BOND_START` in step 7 and `TED_START` in step 8.
 
 ## 2. Data
 
@@ -33,6 +38,11 @@ The dates are set in `helpers.py` (`FP_START`, `FP_END`, `NV_START`, `NV_END`, `
   Pastor-Stambaugh traded liquidity factor, all from WRDS.
 - AQR's maintained US BAB factor (AQR data library), only used to check our BAB.
 - Hasbrouck's Gibbs effective cost estimates, only used for the cost robustness check.
+- The Fed's zero-coupon Treasury yield curve (Gurkaynak, Sack and Wright 2007), used to
+  build the Treasury maturity buckets in step 7. FP use the CRSP Treasury database,
+  which our WRDS subscription doesn't include.
+- The daily TED spread (3-month LIBOR minus 3-month T-bill) from the Fed's H.15 rates
+  on WRDS. It runs from 1986 to January 2022, when LIBOR ended.
 
 ## 3. Frazzini and Pedersen (2014)
 
@@ -46,6 +56,9 @@ The dates are set in `helpers.py` (`FP_START`, `FP_END`, `NV_START`, `NV_END`, `
 | Table 3 | 10 beta deciles (NYSE breakpoints, equal weighted) plus BAB: returns, alphas (CAPM, FF3, Carhart, + liquidity), ex ante and realized betas, vol, Sharpe | `step4_replication.py`, `table1_deciles_1931_2012` |
 | Table 3 (BAB column), Table B1 | BAB factor regressions | `table2_bab_regressions_1931_2012` |
 | AQR data | Correlation of our BAB with AQR's BAB | `table3_aqr_comparison`, `fig2_bab_vs_aqr` |
+| Sec 4.2, Table 6 | BAB across seven Treasury maturity buckets (see below for how we build them) | `step7_treasury_bab.py`, `bonds_table6_treasury_bab` |
+| Sec 5.2, Table 9 cols 1-2 | BAB returns on the lagged TED level and the change in TED | `step8_ted_spread.py`, `ted_fp_table9` |
+| Sec 6, Table 10 Panels A and D | Beta dispersion and BAB's market beta in low / medium / high TED volatility months | `ted_fp_table10a_dispersion`, `ted_fp_table10d_conditional_beta` |
 
 Extra things we report that FP don't: value weighted deciles (`table1b_deciles_vw_1931_2012`)
 and the long and short legs of BAB separately (`table2b_bab_legs_1931_2012`).
@@ -77,13 +90,74 @@ is that our sample starts in 1931 while FP's starts as soon as betas are availab
 so FP include more of the 1929-1931 crash. Our t-stats are a bit lower because we use
 Newey-West standard errors (6 lags).
 
+### FP Table 6 (Treasuries) vs ours
+
+FP use the CRSP Fama bond portfolios. We don't have CRSP Treasuries, so each bucket is
+a par coupon bond priced off the Fed's fitted yield curve, with maturity in the middle
+of the bucket (6 months, 1.5 years, ..., 7.5 years, and 15 years for the "over 10
+years" bucket). Its return is the change in its price over the month plus the coupon.
+Betas use FP's rule for monthly data (1-year vol, 5-year correlation, at least 12 and
+36 months) against the equal weighted bond market, as in FP.
+
+A few things to know:
+- **No shrinkage for bonds.** FP's ex ante beta of 0.14 for the shortest bucket is impossible
+  if betas are shrunk 0.6 / 0.4 toward 1 (the lowest possible value would be 0.4). With
+  shrinkage the hedge breaks and BAB gets a beta of about -0.8. So bond betas are not shrunk.
+- **15 years for the last bucket.** Its volatility (10.2%) is closest to FP's P7 (9.3%).
+  A 20-year bond is more volatile and has a much higher Sharpe ratio than FP's P7.
+- The Fed curve only goes out to 7 years before the early 1970s, so P6 and P7 start
+  in 1971-72. FP's P7 is also missing from 1962 to 1971.
+
+| | FP | Ours |
+|---|---|---|
+| BAB excess return | 0.17 [6.26] | 0.18 [5.82] |
+| BAB alpha (on the bond market) | 0.16 [6.18] | 0.18 [5.66] |
+| BAB realized beta | 0.01 | 0.01 |
+| BAB volatility / Sharpe | 2.43 / 0.81 | 2.60 / 0.84 |
+| Excess return P1 ... P7 | 0.05, 0.09, 0.11, 0.13, 0.13, 0.16, 0.24 | 0.05, 0.10, 0.13, 0.15, 0.17, 0.26, 0.30 |
+| Alpha P1 ... P7 | 0.03, 0.03, 0.02, 0.01, -0.01, -0.02, -0.07 | 0.03, 0.03, 0.01, 0.00, -0.01, -0.02, -0.08 |
+| Ex ante beta P1 ... P7 | 0.14, 0.45, 0.74, 0.98, 1.21, 1.44, 2.24 | 0.11, 0.44, 0.74, 0.99, 1.21, 1.61, 2.22 |
+| Realized beta P1 ... P7 | 0.16, 0.48, 0.76, 0.98, 1.17, 1.44, 2.10 | 0.13, 0.47, 0.74, 0.96, 1.15, 1.55, 2.09 |
+| Volatility P1 ... P7 | 0.81, 2.07, 3.18, 3.99, 4.72, 5.80, 9.26 | 0.78, 2.25, 3.39, 4.32, 5.10, 7.16, 10.18 |
+| Sharpe P1 ... P7 | 0.73, 0.50, 0.43, 0.40, 0.34, 0.32, 0.31 | 0.82, 0.52, 0.45, 0.42, 0.40, 0.43, 0.35 |
+
+Very close, except P6 (our 7.5-year bond is riskier than the average bond in FP's
+5-10 year bucket). Alphas fall with maturity and the short end has the best Sharpe
+ratio, as in FP.
+
+### FP Tables 9 and 10 (TED spread) vs ours
+
+| | FP | Ours |
+|---|---|---|
+| Table 9 (1): lagged TED | -0.025 [-5.24] | -0.026 [-4.62] |
+| Table 9 (1): change in TED | -0.019 [-2.58] | -0.023 [-2.35] |
+| Table 9 (2): lagged TED / change in TED | -0.038 [-4.78] / -0.035 [-4.28] | -0.027 [-4.16] / -0.033 [-3.42] |
+| Table 9 (2): beta spread | 0.011 [0.76] | 0.040 [2.70] |
+| Table 9 (2): market return | -0.372 [-4.40] | -0.232 [-3.05] |
+| Table 10A: std of betas, low / high TED vol | 0.34 / 0.29 | 0.34 / 0.33 |
+| Table 10A: high minus low (std, MAD, interquintile) | -0.05 [-2.71], -0.04 [-2.43], -0.05 [-1.66] | -0.01 [-0.29], -0.00 [-0.26], -0.00 [-0.06] |
+| Table 10D CAPM: alpha | 1.06 [3.61] | 0.97 [2.89] |
+| Table 10D CAPM: BAB beta, low / mid / high TED vol | -0.46 / -0.19 / -0.01 | -0.25 / -0.44 / 0.05 |
+| Table 10D CAPM: high minus low | 0.45 [3.01] | 0.29 [1.89] |
+| Table 10D four factors: high minus low | 0.40 [4.56] | 0.27 [1.77] |
+
+Table 9 replicates well. Our column 2 leaves out two of FP's controls (lagged
+inflation and a short-volatility strategy) that we don't have data for, which
+probably explains why the other coefficients differ. **Table 10A does not replicate**:
+in our data the spread of FP-betas is about the same in high and low TED volatility
+months. Table 10D goes the same way as FP but is weaker and not significant at 5%. Both
+are relevant for NV's argument (section 4 below), which says this evidence comes from
+the bias in FP-betas rather than funding constraints.
+
 ### Not implemented
 
-- International equities (FP Table 4, 20 countries) and all other asset classes:
-  Treasuries (Table 6), corporate bonds / credit (Table 7), equity index, country bond,
-  currency and commodity futures (Table 8). We only have US stock data.
-- The funding liquidity tests: BAB returns vs the TED spread (Table 9), beta
-  compression (Table 10) and BAB's conditional market beta (Table 11).
+- International equities (FP Table 4, 20 countries) and the other asset classes:
+  corporate bonds / credit (Table 7: Barclays indices, not available to us), equity
+  index, country bond, currency and commodity futures (Table 8).
+- The international and all-asset parts of Tables 9 and 10 (columns 3-6, Panels B, C,
+  E, F), and the two controls in Table 9 column 2 mentioned above.
+- FP Table 11 (do mutual funds and individual investors hold high beta stocks, and
+  LBO firms and Berkshire Hathaway low beta stocks?). Needs holdings data.
 - Robustness tables in FP's appendix (other beta windows, size and period splits,
   idiosyncratic volatility controls, FP's own "value weighted" BAB in online appendix Table B9).
 - The theory (Propositions 1-4). This goes in the report, not the code.
@@ -97,13 +171,16 @@ Newey-West standard errors (6 lags).
 | Test 1 | Sec 2.1, Fig 2, Table C.8 | FP's rank weighting vs simple sorts: equal and value weighted bottom/top thirds by beta, and NV's rank x market cap weights | `nv_test1_weighting` |
 | Test 2 | Sec 3, Table 1, footnote 13 | How many BAB dollars go into nano caps (smallest stocks making up 1% of market cap) and into each NYSE size decile | `nv_test2_small_stock_exposure`, `nv_test2b_holdings_by_size_decile`, `fig3_nano_caps` |
 | Test 3a | Sec 4 (and FP's ex ante vs realized beta) | Ex ante vs realized betas of BAB's two legs | `nv_test3a_leg_betas` |
-| Test 3b | Appendix D (different version, see below) | BAB built from plain OLS betas instead of FP betas | `nv_test3b_ols_beta_bab` |
-| Test 3c | Sec 4.1 (different method, see below) | Do FP betas forecast future betas better than OLS betas? | `nv_test3c_beta_forecasts` |
+| Test 3b | Appendix D, Fig D.12 | BAB built from plain OLS betas instead of FP betas. Both NV's version (5-year OLS on 3-day returns) and ours (1-year daily OLS, harsher) | `nv_test3b_ols_beta_bab`, `nv_test3b2_bab_vs_ols_bab` |
+| Test 3c | (our addition) | Do FP betas forecast next year's beta better than OLS betas, stock by stock? | `nv_test3c_beta_forecasts` |
+| Test 3f | Sec 4.1, Fig 5 | Realized beta spread from sorting stocks into 2 / 3 / 5 / 10 portfolios on four of NV's six estimators (FP, OLS 1-day, OLS 3-day, Dimson) | `nv_test3f_beta_sort_spreads` |
 | Test 3d | Sec 4.3, Fig 8 | The market's value weighted FP-beta (should be exactly 1) and how it moves with log(1y market vol / 5y market vol) | `nv_test3d_market_fp_beta`, `fig6_market_fp_beta` |
 | Test 3e | Sec 5, Table 5 specs 1-3 | BAB regressed on current and lagged market returns, and market x vol ratio | `nv_test3e_bab_lagged_beta` |
 | Test 4 | Sec 3.1, Table 2 (total only), Fig 4, Table C.10 | Turnover, trading costs, net returns, net FF5 alpha | `nv_test4_transaction_costs`, `fig4_net_of_costs` |
 | Test 4b | (our addition) | Same costs with Hasbrouck's Gibbs estimates, 1968-2009 | `nv_test4b_costs_gibbs_1968_2009` |
 | Test 5 | Sec 2.1, Tables C.7 and C.8 | Is BAB explained by profitability (RMW) and investment (CMA)? FF3 / FF5 / FF6 regressions | `nv_test5_bab_ff6`, `nv_test5b_value_bab_ff6`, `nv_test5c_net_bab_ff6` |
+| t-stats | Tables C.7 and C.8 | Our Newey-West t-stats next to plain OLS ones and NV's | `nv_tstats_nw_vs_ols` |
+| TED test | Sec 4.4, Table 4 | Does TED volatility predict the FP-beta spread between BAB's legs (Panel A), and the legs' realized beta spread (Panel B)? | `step8_ted_spread.py`, `ted_nv_table4a_fp_beta_spread`, `ted_nv_table4b_realized_beta_spread` |
 
 ### NV numbers vs ours (1968-2019)
 
@@ -146,6 +223,67 @@ NV column is backed out from their full sample and 2010-2019 numbers:
 | BAB without smallest NYSE decile | 0.18 | 0.24 | about 0.25 |
 | rank x cap BAB | 0.07 | 0.08 | about 0.09 |
 
+Test 3b, NV's version (BAB built from 5-year OLS betas on 3-day returns, Appendix D):
+
+| | NV | Ours |
+|---|---|---|
+| Correlation with BAB | 94.7% | 94.7% |
+| Sharpe ratio, BAB / OLS version | 1.07 / 1.05 | 1.05 / 1.04 |
+| Alpha of one on the other, alone or with FF6 | not significant | -0.01 to 0.07, t below 1.6 |
+
+Our own version (1-year daily OLS) has a realized beta of 0.28 [3.46] and is only
+64% correlated with BAB. NV's version has a realized beta of -0.09, like BAB.
+
+Test 3f, realized high minus low beta spread (NV Fig 5). NV give numbers for their best
+and worst estimators only:
+
+| | 2 portfolios | 10 portfolios |
+|---|---|---|
+| NV: Dimson (best) | 0.54 | 1.21 |
+| NV: Welch (worst, not in our code) | 0.48 | 1.06 |
+| Ours, value weighted: Dimson / FP / OLS 3-day / OLS 1-day | 0.51 / 0.50 / 0.51 / 0.47 | 1.20 / 1.19 / 1.17 / 1.02 |
+| Ours, equal weighted: Dimson / FP / OLS 3-day / OLS 1-day | 0.56 / 0.59 / 0.56 / 0.54 | 1.14 / 1.24 / 1.15 / 1.10 |
+
+Same story as NV: all the estimators give similar spreads, and 1-day OLS (no fix for
+non-synchronous trading) is the worst. With value weights Dimson is slightly ahead of
+FP, as in NV. With equal weights FP is slightly ahead. NV don't say which weights they
+use.
+
+t-stats (`nv_tstats_nw_vs_ols`). Plain OLS t-stats match NV almost exactly, so NV
+appear to use ordinary OLS standard errors:
+
+| | NV | Ours, plain OLS | Ours, Newey-West (6 lags) |
+|---|---|---|---|
+| BAB mean | 7.69 | 7.60 | 5.93 |
+| BAB FF3 / FF5 / FF6 alpha | 7.05 / 5.11 / 4.13 | 6.95 / 5.02 / 3.96 | 5.51 / 3.91 / 2.96 |
+| Equal weighted thirds FF5 / FF6 alpha | 4.94 / 3.95 | 4.88 / 3.81 | 3.84 / 2.86 |
+| Value weighted thirds FF5 / FF6 alpha | 1.68 / 0.96 | 1.77 / 1.01 | 1.65 / 0.90 |
+
+NV Table 4 (TED spread, 1986-2019). Predictors are lagged one month and scaled to
+mean 0, std 1. Newey-West with 60 lags, as NV.
+
+| | NV | Ours |
+|---|---|---|
+| A: FP-beta spread, intercept | 0.74 | 0.74 |
+| A (1): TED vol | -0.02 [-1.14] | -0.02 [-1.79] |
+| A (2): TED level, adj. R2 | -0.04 [-3.93], 8.0% | -0.04 [-3.90], 7.9% |
+| A (3): TED vol / TED level | 0.06 [1.99] / -0.09 [-3.22] | 0.03 [1.05] / -0.06 [-2.44] |
+| A (4): log vol ratio, adj. R2 | -0.12 [-4.38], 64.3% | -0.12 [-4.73], 60.3% |
+| A (5)-(6): TED vol / TED level with vol ratio | 0.01 [0.75] / 0.00 [0.10] | 0.02 [1.40] / 0.01 [0.72] |
+| B: realized spread, intercept | 0.84 | 0.84 |
+| B (1): TED vol | -0.05 [-2.61] | -0.05 [-1.67] |
+| B (2): TED level | -0.06 [-1.63] | -0.06 [-1.68] |
+| B (3): log vol ratio | 0.06 [1.93] | 0.04 [1.18] |
+| B (4): FP-beta spread | -0.05 [-1.64] | -0.05 [-1.58] |
+| B (5): lagged realized spread, adj. R2 | 0.18 [5.51], 26.8% | 0.19 [7.07], 30.3% |
+
+This matches NV closely. The market volatility ratio explains most of the variation
+in the FP-beta spread (mechanically, because it is in the FP-beta formula), but
+neither it nor the TED spread predicts the spread in betas the legs actually have
+the next month. Only last month's realized spread does. For Panel B, each leg's daily
+return uses the leg's start-of-month weights, and its one-month beta is a Dimson beta
+(today's plus yesterday's market return) from that month's daily returns.
+
 ### Differences from NV worth knowing
 
 - **Spread measure.** Our main cost numbers use Abdi and Ranaldo (2017) spreads from
@@ -155,22 +293,22 @@ NV column is backed out from their full sample and 2010-2019 numbers:
 - **Net alpha.** NV's net alpha is a "generalized alpha" that also charges trading
   costs on the factors. Ours is a plain regression of net BAB returns on the normal
   (gross) factors. Same conclusion (not significant), but not the same number.
-- **Test 3b.** NV's Appendix D uses 5-year OLS betas on 3-day returns. Ours uses 1-year
-  OLS betas on daily returns (shrunk the same way as FP). Ours is a harsher test of
-  non-synchronous trading: the daily OLS betas of small stocks are too low, so BAB
-  built on them ends up with a realized beta of 0.28 instead of about zero.
-- **Test 3c.** NV (Sec 4.1, Fig 5) sort stocks on each beta estimator and compare the
-  realized beta spread between high and low portfolios. We instead check stock by
-  stock how well each estimate forecasts the beta over the next 12 months (bias,
-  RMSE and slope). Both ask "is the FP estimator better?", but the numbers can't be
-  compared directly.
+- **Test 3b.** We now run both versions. NV's (5-year OLS betas on 3-day returns,
+  shrunk like FP) matches their numbers. Ours (1-year OLS on daily returns) is a harsher
+  test of non-synchronous trading: the daily OLS betas of small stocks are too low, so
+  BAB built on them ends up with a realized beta of 0.28 instead of about zero.
+- **Test 3c / 3f.** Test 3f is NV's Fig 5 method. Test 3c is our own extra check (how well
+  each estimate forecasts the stock's beta over the next 12 months). We do four of
+  NV's six estimators. Vasicek and Welch are left out.
 - **Test 3d slope.** We match the mean and std of the market FP-beta exactly, but get a
   smaller slope on the vol ratio. NV's 2018 draft reported -0.21, so they changed
   something between versions that we can't see. We tried a couple of other vol ratio
   definitions without closing the gap.
-- **t-stats.** Ours are lower almost everywhere because we use Newey-West standard
-  errors with 6 lags (60 lags for test 3d, as NV do). NV don't say which standard errors
-  they use for most tables.
+- **t-stats.** Our tables use Newey-West standard errors with 6 lags (60 lags for test 3d
+  and the TED tests, as NV do), so our t-stats are lower than NV's. NV don't say which
+  standard errors they use for most tables, but `nv_tstats_nw_vs_ols` shows their numbers
+  are plain OLS t-stats. Newey-West is the more careful choice for monthly returns, so we
+  keep it and mention this in the report.
 
 ### Not implemented
 
@@ -178,9 +316,12 @@ NV column is backed out from their full sample and 2010-2019 numbers:
   weighted market instead of leverage.
 - Simple beta arbitrage (Table 5 specs 4-6, Fig 9, Table C.7 specs 6-10).
 - Hedging bias regressions on the market, the BAB legs and the 25 size/value portfolios (Table 3).
-- Volatility and correlation facts (Fig 7) and the other beta estimators: Dimson,
-  Vasicek, Welch (Fig 5, Fig 6, Appendix E).
-- TED spread beta compression test (Table 4, Appendix F).
+- Volatility and correlation facts (Fig 7), the Vasicek and Welch beta estimators
+  (Fig 5), and the beta bias figure and appendix (Fig 6, Appendix E).
+- The Appendix F versions of Table 4 (standard deviation and mean absolute deviation of
+  FP-betas instead of the leg spread).
+- Generalized alpha (Novy-Marx and Velikov 2016, Table C.10). It needs the trading cost
+  of each Fama-French factor, which means rebuilding the factors from Compustat.
 - Turnover by size decile (Table 2). We only report total turnover.
 - Rank vs equal weighting for value and momentum (Appendix B).
 
@@ -204,7 +345,36 @@ could realistically trade at size (value weighted, rank x cap) earned nothing. T
 drop in the mean after 2012 is not statistically significant for any version
 (`post_table2_change_in_mean`), partly because 165 months is a short sample.
 
-## 6. Things for the group to check
+## 6. Our extension: NV style checks on Treasury BAB (step 7)
+
+NV only look at stocks, so this is ours. Most of their points (nano caps, value
+weighting, small-stock trading costs) don't apply to seven bond portfolios. The ones
+that do (`bonds_nv_checks_fp_sample`, `bonds_nv_checks_post_2012`, `bonds_leg_betas`):
+
+| | Jul 1964 - Mar 2012 | Apr 2012 - Dec 2025 |
+|---|---|---|
+| BAB (FP rank weights) mean | 0.18 [5.82] | 0.07 [1.09] |
+| Equal weights in thirds mean | 0.21 [6.44] | 0.13 [1.52] |
+| Dollars long / short per $1 of BAB | 3.86 / 0.59 | 9.42 / 0.45 |
+| Most leverage in any month (long $) | 12.0 | 26.2 |
+| Turnover (%/yr) | 113 | 426 |
+| Break-even trading cost (bp per $ traded) | 97 | 10 |
+| Break-even borrowing cost above the T-bill (bp/yr) | 67 | 10 |
+| BAB realized bond beta | 0.01 | 0.15 |
+| Correlation with stock BAB | 0.01 | -0.01 |
+
+- **Weighting doesn't matter much** in bonds (rank vs equal weights in thirds, 98%
+  correlated), unlike NV's point for stocks.
+- **Costs are not the issue before 2012.** Treasury bid-ask spreads are a few basis
+  points, far below the 97 bp break-even. What the strategy really needs is cheap
+  leverage: about $4 of short-term bonds per $1.
+- **After 2012 it stops working.** With rates near zero, short bonds barely move, so their
+  betas go to almost zero and the leverage needed explodes (over 9x on average). The
+  average return falls to 0.07 and isn't significant, and the hedge gets worse (beta 0.15).
+- The "shortest vs longest bucket" version in the tables is a stress case. After 2012 it
+  needs over 100x leverage, so its returns there mean nothing.
+
+## 7. Things for the group to check
 
 - The report should state FP's assumptions and our choices that differ from the papers
   (section 4 "Differences from NV", Newey-West t-stats, the 1931 start).
@@ -213,3 +383,7 @@ drop in the mean after 2012 is not statistically significant for any version
 - Which NV numbers to put in the report tables: the published 2022 ones above, not the 2018 draft.
 - The report should say clearly which FP and NV results we did not replicate (lists above)
   and why (data access, scope).
+- Treasuries: are we happy with par bonds off the Fed curve as a stand-in for CRSP's
+  bucket portfolios, the no-shrinkage choice, and 15 years for the last bucket?
+- FP Table 10A (beta compression) does not replicate in our data. Worth a paragraph in
+  the report, since it supports NV's argument.
