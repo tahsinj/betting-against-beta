@@ -15,7 +15,8 @@
 # market. FP's Table 6 ex-ante betas (0.14 for the shortest bucket) are only
 # possible without shrinkage towards one, so bond betas are not shrunk.
 #
-# Outputs: bonds_* tables and fig7_treasury_bab
+# Outputs: bonds_* tables and fig7_treasury_bab, plus data/treasury_*.parquet for
+# the TED spread tests in step 8
 
 import os
 
@@ -40,12 +41,14 @@ rf = factors["rf"]
 
 # --- Treasury bucket returns from the yield curve ----------------------------------
 
-curve = pd.read_csv(os.path.join(DATA_DIR, "feds200628.csv"), skiprows=9, parse_dates=["Date"])
-curve["month"] = curve["Date"].dt.to_period("M")
-curve = curve.groupby("month").last()   # curve on the last trading day of each month
+daily_curve = pd.read_csv(os.path.join(DATA_DIR, "feds200628.csv"), skiprows=9,
+                          parse_dates=["Date"], index_col="Date")
+daily_curve = daily_curve.dropna(subset=["BETA0"])
 # before 1980 the Fed fits the simpler Nelson-Siegel curve, which is BETA3 = 0
-curve["BETA3"] = curve["BETA3"].fillna(0)
-curve["TAU2"] = curve["TAU2"].fillna(1)
+daily_curve["BETA3"] = daily_curve["BETA3"].fillna(0)
+daily_curve["TAU2"] = daily_curve["TAU2"].fillna(1)
+# curve on the last trading day of each month
+curve = daily_curve.groupby(daily_curve.index.to_period("M")).last()
 
 
 def zero_yield(n, c):
@@ -62,13 +65,13 @@ def discount(n, c):
     return np.exp(-n * zero_yield(n, c))
 
 
-def par_bond_return(n, c0, c1):
-    """One-month return on a bond with n years to maturity that pays a semi-annual
-    coupon set so that it is priced at par on curve c0, repriced on curve c1."""
+def par_bond_return(n, c0, c1, dt=1 / 12):
+    """Return on a bond with n years to maturity that pays a semi-annual coupon set
+    so that it is priced at par on curve c0, repriced dt years later on curve c1."""
     times = np.arange(n, 0, -0.5)          # coupon dates in years, maturity first
     d0 = discount(times, c0)
     coupon = 2 * (1 - d0[0]) / d0.sum()
-    d1 = discount(times - 1 / 12, c1)
+    d1 = discount(times - dt, c1)
     return coupon / 2 * d1.sum() + d1[0] - 1
 
 
@@ -112,6 +115,7 @@ def leg_weights(b, scheme):
 
 rows = []
 prev = {}
+rank_weights = {}   # holding month -> (w_low, w_high), for the daily leg returns below
 for t in range(len(bonds) - 1):
     month, b = bonds.index[t], beta.iloc[t]
     r_next = bonds.iloc[t + 1]
@@ -131,13 +135,47 @@ for t in range(len(bonds) - 1):
             old_pos, old_ret = prev[scheme]
             turnover = pos.sub(drift(old_pos, old_ret), fill_value=0).abs().sum()
         prev[scheme] = (pos, r_next[pos.index] + rf.get(month + 1, 0))
+        if scheme == "rank":
+            rank_weights[month + 1] = (w_low, w_high)
 
         rows.append({"scheme": scheme, "month": month + 1, "bab": r_L / beta_L - r_H / beta_H,
                      "r_L": r_L, "r_H": r_H, "beta_L": beta_L, "beta_H": beta_H,
                      "long $": 1 / beta_L, "short $": 1 / beta_H, "turnover": turnover})
 bab = pd.DataFrame(rows).set_index("month")
 bab.index = pd.PeriodIndex(bab.index, freq="M")
-fp_bab = bab[bab["scheme"] == "rank"]
+fp_bab = bab[bab["scheme"] == "rank"].copy()
+
+# --- realized one-month beta of each leg, from daily returns ------------------------
+
+# Same par bonds, priced every day instead of every month. Only needed for the TED
+# tests, which start in 1986. We don't subtract the T-bill rate: it hardly moves
+# within a month, so it doesn't change a one-month beta. Treasuries trade every day,
+# so a plain beta is fine here (no Dimson correction like for stocks).
+days = daily_curve[daily_curve.index >= "1985-12-01"]
+day_rows = days.to_dict("records")
+gaps = days.index.to_series().diff().dt.days / 365.25
+daily = {}
+for name, n in BUCKETS.items():
+    daily[name] = [np.nan] + [par_bond_return(n, day_rows[i - 1], day_rows[i], gaps.iloc[i])
+                              for i in range(1, len(days))]
+daily = pd.DataFrame(daily, index=days.index)
+daily_market = daily.mean(axis=1)
+
+realized = {}
+for month, d in daily.groupby(daily.index.to_period("M")):
+    if month not in rank_weights:
+        continue
+    w_low, w_high = rank_weights[month]
+    m = daily_market[d.index]
+    leg_beta = lambda w: (d[w.index] @ w).cov(m) / m.var()
+    realized[month] = leg_beta(w_high) - leg_beta(w_low)
+fp_bab["realized spread"] = pd.Series(realized)
+
+# save what step 8 needs (months stored as dates, parquet can't hold Periods)
+for name, df in {"treasury_monthly": pd.concat([bonds, market], axis=1),
+                 "treasury_betas": beta,
+                 "treasury_bab": fp_bab[["bab", "beta_L", "beta_H", "realized spread"]]}.items():
+    df.set_index(df.index.to_timestamp()).to_parquet(os.path.join(DATA_DIR, name + ".parquet"))
 
 # --- FP Table 6 ---------------------------------------------------------------------
 
