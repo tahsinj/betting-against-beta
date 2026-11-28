@@ -1,0 +1,41 @@
+
+bonds_table6_treasury_bab
+                   P1 (1-12m)  P2 (13-24m)  P3 (25-36m)  P4 (37-48m)  P5 (49-60m)  P6 (61-120m)  P7 (>120m)     BAB
+excess return            0.05         0.10         0.13         0.15         0.17          0.26        0.30    0.18
+  t                      5.64         3.61         3.14         2.92         2.78          2.73        2.21    5.82
+alpha                    0.03         0.03         0.01         0.00        -0.01         -0.02       -0.08    0.18
+  t (alpha)              5.36         2.35         1.27         0.39        -0.63         -1.87       -2.00    5.66
+beta (ex ante)           0.11         0.44         0.74         0.99         1.21          1.61        2.22    0.00
+beta (realized)          0.13         0.47         0.74         0.96         1.15          1.55        2.09    0.01
+volatility (%/yr)        0.78         2.25         3.39         4.32         5.10          7.16       10.18    2.60
+Sharpe ratio             0.82         0.52         0.45         0.42         0.40          0.43        0.35    0.84
+months                 573.00       573.00       573.00       573.00       573.00        487.00      484.00  573.00
+
+bonds_table6_post_2012
+                   P1 (1-12m)  P2 (13-24m)  P3 (25-36m)  P4 (37-48m)  P5 (49-60m)  P6 (61-120m)  P7 (>120m)     BAB
+excess return            0.01        -0.00         0.00         0.01         0.02          0.04        0.06    0.07
+  t                      1.73        -0.12         0.06         0.18         0.24          0.30        0.27    1.09
+alpha                    0.01        -0.01        -0.01        -0.00        -0.00          0.01        0.00    0.07
+  t (alpha)              1.76        -0.53        -0.38        -0.18        -0.03          0.34        0.08    0.88
+beta (ex ante)           0.02         0.17         0.40         0.67         0.95          1.74        2.97    0.00
+beta (realized)          0.03         0.24         0.48         0.74         1.00          1.70        2.82    0.15
+volatility (%/yr)        0.22         0.95         1.75         2.56         3.36          5.62        9.62    3.02
+Sharpe ratio             0.47        -0.03         0.02         0.05         0.07          0.08        0.07    0.29
+months                 165.00       165.00       165.00       165.00       165.00        165.00      165.00  165.00
+
+bonds_nv_checks_fp_sample
+                            mean     t  Sharpe  alpha  t(alpha)  bond beta  stock market beta  corr with rank BAB  corr with stock BAB  long $  short $  max long $  turnover (%/yr)  break-even cost (bp per $ traded)  break-even borrowing spread (bp/yr)
+rank weights (FP)           0.18  5.82    0.84   0.18      5.66       0.01              -0.00                1.00                 0.01    3.86     0.59       12.02           112.90                              96.79                                66.85
+equal weights in thirds     0.21  6.44    0.93   0.21      5.88       0.02               0.00                0.98                 0.00    4.76     0.63       20.86           150.45                              83.61                                60.96
+shortest vs longest bucket  0.57  7.67    1.11   0.56      6.66       0.09               0.01                0.73                -0.01   21.61     0.51      217.80          1361.16                              25.25                                32.58
+
+bonds_nv_checks_post_2012
+                            mean     t  Sharpe  alpha  t(alpha)  bond beta  stock market beta  corr with rank BAB  corr with stock BAB  long $  short $  max long $  turnover (%/yr)  break-even cost (bp per $ traded)  break-even borrowing spread (bp/yr)
+rank weights (FP)           0.07  1.09    0.29   0.07      0.88       0.15              -0.03                1.00                -0.01    9.42     0.45       26.16           425.60                              10.44                                 9.91
+equal weights in thirds     0.13  1.52    0.41   0.12      1.21       0.21              -0.03                0.97                -0.02   15.51     0.53       48.75           910.03                               8.42                                10.23
+shortest vs longest bucket  1.48  2.44    0.66   1.47      2.52       0.62              -0.10                0.37                 0.00  127.39     0.34     1924.27         24234.42                               3.67                                14.01
+
+bonds_leg_betas
+           beta_L ex ante  beta_L realized  beta_H ex ante  beta_H realized  BAB realized beta
+1964-2012            0.30             0.33            1.75             1.72               0.01
+2012-2025            0.13             0.17            2.23             2.14               0.15
