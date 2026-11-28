@@ -7,8 +7,12 @@
 #         (at least 750 days), the 3-day returns deal with nonsynchronous trading
 #   beta_FP = 0.6 * beta_TS + 0.4 * 1   (shrink towards the cross-sectional mean)
 #
-# For the Novy-Marx & Velikov comparison we also keep a plain OLS beta from a
-# 1-year regression of daily returns on the market (at least 120 days).
+# For the Novy-Marx & Velikov comparison we also keep some other estimators:
+#   beta_ols_raw   1-year OLS on daily returns (at least 120 days)
+#   beta_3day      1-year OLS on overlapping 3-day returns
+#   beta_ols_5y3d  5-year OLS on overlapping 3-day returns (NV Appendix D "almost BAB")
+#   beta_dimson    1-year Dimson (1979) beta: loadings on today's and yesterday's
+#                  market return added together (NV Fig. 5)
 #
 # Output: data/betas.parquet with one row per stock-month.
 
@@ -72,6 +76,21 @@ for n, (permno, g) in enumerate(daily.groupby("permno", sort=False)):
     beta_3day = x3.rolling(VOL_WINDOW, min_periods=VOL_MIN).cov(m3_same_days) \
         / m3_same_days.rolling(VOL_WINDOW, min_periods=VOL_MIN).var()
 
+    # 5-year OLS beta on 3-day returns, same window and minimum as the FP correlation
+    beta_5y3d = x3.rolling(CORR_WINDOW, min_periods=CORR_MIN).cov(m3_same_days) \
+        / m3_same_days.rolling(CORR_WINDOW, min_periods=CORR_MIN).var()
+
+    # Dimson beta: regress x on m and m lagged one day. With two regressors the
+    # slopes come from the 2x2 covariance matrix (Cramer's rule).
+    m_lag = m.shift(1).where(x.notna())
+    roll = lambda s: s.rolling(VOL_WINDOW, min_periods=VOL_MIN)
+    c_xm, c_xl = roll(x).cov(m_same_days), roll(x).cov(m_lag)
+    v_m, v_l, c_ml = roll(m_same_days).var(), roll(m_lag).var(), roll(m_same_days).cov(m_lag)
+    det = v_m * v_l - c_ml ** 2
+    b_now = (c_xm * v_l - c_xl * c_ml) / det
+    b_lag = (c_xl * v_m - c_xm * c_ml) / det
+    beta_dimson = b_now + b_lag
+
     ends = month_ends[(month_ends >= days[0]) & (month_ends <= days[-1])]
     out = pd.DataFrame({
         "permno": permno,
@@ -80,6 +99,8 @@ for n, (permno, g) in enumerate(daily.groupby("permno", sort=False)):
         "corr": corr.loc[ends].values,
         "beta_ols_raw": (cov / var).loc[ends].values,
         "beta_3day": beta_3day.loc[ends].values,
+        "beta_ols_5y3d": beta_5y3d.loc[ends].values,
+        "beta_dimson": beta_dimson.loc[ends].values,
     })
     results.append(out.dropna(how="all", subset=["vol", "corr", "beta_ols_raw"]))
 
@@ -91,9 +112,11 @@ betas["beta_ts"] = betas["corr"] * betas["vol"] / betas["mkt_vol"]
 betas["beta_fp"] = SHRINK * betas["beta_ts"] + (1 - SHRINK) * 1.0
 # shrink the OLS beta the same way so the two only differ in the estimator
 betas["beta_ols"] = SHRINK * betas["beta_ols_raw"] + (1 - SHRINK) * 1.0
+# NV's "almost BAB" is built exactly like BAB, so its beta is shrunk the same way too
+betas["beta_ols_5y3d"] = SHRINK * betas["beta_ols_5y3d"] + (1 - SHRINK) * 1.0
 
 betas["month"] = betas["month"].astype(str)   # parquet can't store Periods
 betas.to_parquet(os.path.join(DATA_DIR, "betas.parquet"), index=False)
 
 print(f"\nsaved {len(betas):,} stock-months")
-print(betas[["beta_ts", "beta_fp", "beta_ols_raw", "beta_ols"]].describe().round(3))
+print(betas[["beta_ts", "beta_fp", "beta_ols_raw", "beta_ols", "beta_ols_5y3d", "beta_dimson"]].describe().round(3))

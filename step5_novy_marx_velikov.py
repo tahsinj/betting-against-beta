@@ -5,10 +5,12 @@
 #
 #   Test 1  rank weights vs equal / value weighted tercile sorts
 #   Test 2  how many BAB dollars sit in nano caps and in each NYSE size decile
-#   Test 3  FP betas: OLS betas instead, forecast accuracy, bias in the market's
-#           FP-beta, and BAB's beta at longer horizons
+#   Test 3  FP betas: OLS betas instead (our version and NV's), forecast accuracy,
+#           beta spreads from sorting on different estimators (NV Fig. 5), bias in
+#           the market's FP-beta, and BAB's beta at longer horizons
 #   Test 4  returns net of transaction costs (Abdi-Ranaldo spreads, Gibbs as a check)
 #   Test 5  is BAB spanned by profitability (RMW) and investment (CMA)?
+#   Also    our Newey-West t-stats next to plain OLS ones and NV's published ones
 
 import os
 
@@ -16,14 +18,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from helpers import (BLUE, DATA_DIR, FP_START, GREY, NV_END, NV_START, ORANGE, POST_START,
+from helpers import (BLUE, DATA_DIR, FP_START, GREY, MODELS, NV_END, NV_START, ORANGE, POST_START,
                      alpha, load_bab, load_factors, plot_style, regress, regression_table,
                      save_fig, save_table, strategy_table, subsample)
 
 factors = load_factors()
 names = {"bab": "BAB (FP rank weights)", "bab_equal": "equal weighted terciles",
          "bab_value": "value weighted terciles", "bab_rank_cap": "rank x market cap weights",
-         "bab_ex_nano": "BAB without bottom NYSE decile", "bab_ols": "BAB with daily OLS betas"}
+         "bab_ex_nano": "BAB without bottom NYSE decile",
+         "bab_ols": "BAB with 1y daily OLS betas (ours)",
+         "bab_ols_5y3d": "BAB with 5y 3-day OLS betas (NV)"}
 series = {v: subsample(load_bab(v), NV_START, NV_END) for v in names}
 
 # --- Test 1: does the weighting scheme drive BAB? ----------------------------------
@@ -64,7 +68,7 @@ save_table(by_decile.round(1), "nv_test2b_holdings_by_size_decile")
 # (a) realized betas of the two legs vs their ex-ante betas. If the estimator is
 # unbiased, realized and ex-ante should match and BAB should have zero market beta.
 rows = {}
-for v in ["bab", "bab_ols"]:
+for v in ["bab", "bab_ols", "bab_ols_5y3d"]:
     s = series[v]
     rf = factors["rf"].reindex(s.index)
     fit = regress(s["bab"], factors["mktrf"])
@@ -77,8 +81,25 @@ for v in ["bab", "bab_ols"]:
     }
 save_table(pd.DataFrame(rows).T.round(2), "nv_test3a_leg_betas")
 
-test3b = strategy_table({names[v]: series[v]["bab"] for v in ["bab", "bab_ols"]}, factors)
-save_table(test3b, "nv_test3b_ols_beta_bab")
+# BAB built from OLS betas. Our version uses 1-year daily OLS betas, which are
+# biased down for thinly traded stocks, so it is the harsher test. NV's version
+# (Appendix D, Fig. D.12) uses 5-year OLS betas on 3-day returns. NV report a
+# 94.7% correlation with BAB and Sharpe ratios of 1.07 (BAB) vs 1.05.
+ols_versions = ["bab", "bab_ols", "bab_ols_5y3d"]
+test3b = strategy_table({names[v]: series[v]["bab"] for v in ols_versions}, factors)
+test3b["corr with BAB"] = [series[v]["bab"].corr(series["bab"]["bab"]) for v in ols_versions]
+save_table(test3b.round(3), "nv_test3b_ols_beta_bab")
+
+# NV: neither BAB nor the 5-year OLS version has a significant alpha relative to
+# the other, alone or together with the FF5 factors plus UMD
+both = pd.DataFrame({"BAB": series["bab"]["bab"], "NV OLS BAB": series["bab_ols_5y3d"]["bab"]})
+rows = {}
+for y, x in [("BAB", "NV OLS BAB"), ("NV OLS BAB", "BAB")]:
+    alone = regress(both[y], both[[x]])
+    with_ff6 = regress(both[y], pd.concat([both[[x]], factors[MODELS["FF6"]]], axis=1))
+    rows[f"{y} on {x}"] = {"alpha": alone.params["const"] * 100, "t": alone.tvalues["const"],
+                           "alpha (+FF6)": with_ff6.params["const"] * 100, "t (+FF6)": with_ff6.tvalues["const"]}
+save_table(pd.DataFrame(rows).T.round(2), "nv_test3b2_bab_vs_ols_bab")
 
 # (b) stock-level forecasts: how well does each beta predict the beta realized
 # over the next 12 months? We use two yardsticks: the daily OLS beta (which is
@@ -107,6 +128,41 @@ for col, label in {"beta_ts": "FP, not shrunk", "beta_fp": "FP, shrunk",
         out[f"slope ({tag})"] = slopes.mean()
     rows[label] = out
 save_table(pd.DataFrame(rows).T.round(3), "nv_test3c_beta_forecasts")
+
+# NV Fig. 5: sort stocks on each beta estimator into 2, 3, 5 and 10 portfolios
+# (name breaks, rebalanced monthly) and measure the realized beta spread between
+# the top and bottom portfolio with a full sample CAPM regression on monthly returns.
+# NV don't say how the portfolios are weighted, so we show both. We use the stocks
+# that have all four estimates so every estimator is sorted on the same stocks.
+estimators = {"beta_dimson": "Dimson", "beta_3day": "OLS (3-day)",
+              "beta_fp": "Frazzini-Pedersen", "beta_ols_raw": "OLS (1-day)"}
+monthly = pd.read_parquet(os.path.join(DATA_DIR, "crsp_monthly.parquet"), columns=["permno", "date", "cap", "ret"])
+monthly["month"] = monthly["date"].dt.to_period("M")
+monthly = monthly.drop_duplicates(["permno", "month"])
+nxt = monthly[["permno", "month", "ret"]].copy()
+nxt["month"] = nxt["month"] - 1
+sorts = betas[["permno", "month"] + list(estimators)].merge(monthly[["permno", "month", "cap"]], on=["permno", "month"])
+sorts = sorts.merge(nxt.rename(columns={"ret": "ret_next"}), on=["permno", "month"]).dropna()
+sorts = sorts[(sorts["month"] >= pd.Period(NV_START, "M") - 1) & (sorts["month"] <= pd.Period(NV_END, "M") - 1)]
+sorts["w_ret"] = sorts["cap"] * sorts["ret_next"]
+
+rows = {}
+for col, label in estimators.items():
+    pct = sorts.groupby("month")[col].rank(pct=True)
+    for n in [2, 3, 5, 10]:
+        port = np.ceil(pct * n).astype(int)
+        g = sorts.groupby(["month", port])
+        ew = g["ret_next"].mean().unstack()
+        vw = (g["w_ret"].sum() / g["cap"].sum()).unstack()
+        for weighting, rets in [("EW", ew), ("VW", vw)]:
+            rets.index = rets.index + 1   # returns are earned the month after the sort
+            excess = rets.sub(factors["rf"].reindex(rets.index), axis=0)
+            b_high = regress(excess[n], factors["mktrf"]).params["mktrf"]
+            b_low = regress(excess[1], factors["mktrf"]).params["mktrf"]
+            rows[(label, weighting, n)] = b_high - b_low
+test3f = pd.Series(rows).unstack()
+test3f.columns = [f"{n} portfolios" for n in test3f.columns]
+save_table(test3f.round(2), "nv_test3f_beta_sort_spreads")
 
 # (c) the market's FP-beta. The market's true beta is always 1, so the value
 # weighted average FP-beta across all stocks shows the bias in the estimator.
@@ -191,6 +247,29 @@ save_table(regression_table(series["bab"]["bab"], factors, ["CAPM", "FF3", "FF5"
 save_table(regression_table(series["bab_value"]["bab"], factors, ["CAPM", "FF3", "FF5", "FF6"]), "nv_test5b_value_bab_ff6")
 save_table(regression_table(series["bab"]["bab"] - series["bab"]["cost"], factors, ["CAPM", "FF3", "FF5", "FF6"]),
            "nv_test5c_net_bab_ff6")
+
+# --- t-stats: Newey-West vs plain OLS -------------------------------------------------
+
+# NV don't say which standard errors they use for these tables. Their published
+# numbers (Tables C.7 and C.8) are typed in below so we can see which of ours they
+# are closer to. "mean" is the average return (a regression on a constant only).
+nv_published = {
+    ("bab", "mean"): (1.05, 7.69), ("bab", "FF3"): (0.94, 7.05),
+    ("bab", "FF5"): (0.65, 5.11), ("bab", "FF6"): (0.51, 4.13),
+    ("bab_equal", "mean"): (1.02, 7.53), ("bab_equal", "FF5"): (0.62, 4.94),
+    ("bab_equal", "FF6"): (0.49, 3.95),
+    ("bab_value", "mean"): (0.54, 3.47), ("bab_value", "FF5"): (0.24, 1.68),
+    ("bab_value", "FF6"): (0.14, 0.96),
+}
+rows = {}
+for (v, model), (nv_alpha, nv_t) in nv_published.items():
+    y = series[v]["bab"]
+    X = pd.DataFrame(index=y.index) if model == "mean" else factors[MODELS[model]]
+    nw, ols = regress(y, X), regress(y, X, lags=None)
+    rows[(names[v], model)] = {"ours": nw.params["const"] * 100, "NV": nv_alpha,
+                               "t Newey-West": nw.tvalues["const"], "t plain OLS": ols.tvalues["const"],
+                               "t NV": nv_t}
+save_table(pd.DataFrame(rows).T.round(2), "nv_tstats_nw_vs_ols")
 
 # --- Figures ---------------------------------------------------------------------------
 

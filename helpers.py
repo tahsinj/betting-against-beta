@@ -81,15 +81,18 @@ def load_deciles(weighting="ew"):
 
 def regress(y, X, lags=NW_LAGS):
     """OLS of y on X (plus a constant) with Newey-West standard errors.
+    lags=None gives the plain OLS standard errors instead.
     Months where anything is missing are dropped."""
     data = pd.concat([y, X], axis=1).dropna()
-    return sm.OLS(data.iloc[:, 0], sm.add_constant(data.iloc[:, 1:])).fit(
-        cov_type="HAC", cov_kwds={"maxlags": lags})
+    model = sm.OLS(data.iloc[:, 0], sm.add_constant(data.iloc[:, 1:]))
+    if lags is None:
+        return model.fit()
+    return model.fit(cov_type="HAC", cov_kwds={"maxlags": lags})
 
 
-def alpha(y, factors, model):
+def alpha(y, factors, model, lags=NW_LAGS):
     """Returns (alpha, t-stat) for one factor model."""
-    res = regress(y, factors[MODELS[model]])
+    res = regress(y, factors[MODELS[model]], lags)
     return res.params["const"], res.tvalues["const"]
 
 
@@ -161,6 +164,16 @@ def strategy_table(strategies, factors, models=("CAPM", "Carhart", "FF6")):
     table = pd.DataFrame(rows).T.round(2)
     table["months"] = table["months"].astype(int)
     return table
+
+
+def drift(pos, ret):
+    """Positions after one month of returns. Weights inside each leg move with
+    the stock returns while the dollar size of each leg stays the same."""
+    grown = pos * (1 + ret)
+    long_, short = grown[pos > 0], grown[pos < 0]
+    long_ = long_ / long_.sum() * pos[pos > 0].sum()
+    short = short / short.sum() * pos[pos < 0].sum()
+    return pd.concat([long_, short])
 
 
 def save_table(df, name, index=True):

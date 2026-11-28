@@ -14,13 +14,15 @@
 #                            and betas, small-stock exposure, turnover, costs
 #   data/deciles.parquet     one row per (decile, month), equal and value weighted
 #   data/bab_holdings.parquet  BAB long/short dollars by NYSE size decile each month
+#   data/bab_weights.parquet   stock weights in BAB's low and high beta legs each month
+#                              (step 8 uses them to get daily leg returns)
 
 import os
 
 import numpy as np
 import pandas as pd
 
-from helpers import DATA_DIR, load_factors
+from helpers import DATA_DIR, drift, load_factors
 
 # --- monthly stock panel -------------------------------------------------------
 
@@ -61,7 +63,7 @@ crsp["year"] = crsp["month"].dt.year
 crsp = crsp.merge(gibbs, on=["permno", "year"], how="left")
 crsp["gibbs_cost"] = crsp["gibbs_cost"].fillna(crsp.groupby(["month", "size_decile"])["gibbs_cost"].transform("median"))
 
-betas = pd.read_parquet(os.path.join(DATA_DIR, "betas.parquet"), columns=["permno", "month", "beta_fp", "beta_ols"])
+betas = pd.read_parquet(os.path.join(DATA_DIR, "betas.parquet"), columns=["permno", "month", "beta_fp", "beta_ols", "beta_ols_5y3d"])
 betas["month"] = pd.PeriodIndex(betas["month"], freq="M")
 crsp = crsp.merge(betas, on=["permno", "month"], how="left")
 
@@ -90,16 +92,6 @@ def leg_weights(beta, cap, scheme):
     return w_low / w_low.sum(), w_high / w_high.sum()
 
 
-def drift(pos, ret):
-    """Positions after one month of returns. Weights inside each leg move with
-    the stock returns while the dollar size of each leg stays the same."""
-    grown = pos * (1 + ret)
-    long_, short = grown[pos > 0], grown[pos < 0]
-    long_ = long_ / long_.sum() * pos[pos > 0].sum()
-    short = short / short.sum() * pos[pos < 0].sum()
-    return pd.concat([long_, short])
-
-
 # variant name -> (beta column, weighting scheme, drop bottom NYSE size decile?)
 VARIANTS = {
     "bab": ("beta_fp", "rank", False),            # Frazzini-Pedersen BAB
@@ -107,12 +99,13 @@ VARIANTS = {
     "bab_value": ("beta_fp", "value", False),     # NV test 1
     "bab_rank_cap": ("beta_fp", "rank_cap", False),  # NV's "implementable" BAB
     "bab_ex_nano": ("beta_fp", "rank", True),     # NV: BAB without the smallest NYSE decile
-    "bab_ols": ("beta_ols", "rank", False),       # NV test 3
+    "bab_ols": ("beta_ols", "rank", False),       # NV test 3, our version (1-year daily OLS)
+    "bab_ols_5y3d": ("beta_ols_5y3d", "rank", False),  # NV test 3, their version (5-year 3-day OLS)
 }
 
 # --- monthly loop ------------------------------------------------------------------
 
-rows, decile_rows, holding_rows = [], [], []
+rows, decile_rows, holding_rows, weight_frames = [], [], [], []
 prev = {name: None for name in VARIANTS}   # last month's positions and returns, for turnover
 
 for month, df in crsp.groupby("month"):
@@ -126,6 +119,7 @@ for month, df in crsp.groupby("month"):
 
     for name, (beta_col, scheme, drop_small) in VARIANTS.items():
         u = universe[~universe["bottom_decile"]] if drop_small else universe
+        u = u.dropna(subset=[beta_col])
         beta = u[beta_col]
         w_low, w_high = leg_weights(beta, u["cap"], scheme)
 
@@ -172,6 +166,10 @@ for month, df in crsp.groupby("month"):
             for d, g in by_dec.groupby("dec"):
                 holding_rows.append({"month": month + 1, "size_decile": d,
                                      "long": g["long"].sum(), "short": g["short"].sum()})
+            legs = pd.DataFrame({"w_low": w_low, "w_high": w_high})
+            legs = legs[(legs["w_low"] > 0) | (legs["w_high"] > 0)].reset_index()
+            legs["month"] = str(month + 1)   # the month the weights are held over
+            weight_frames.append(legs)
 
     # beta deciles with NYSE breakpoints (FP Table 3 is equal weighted)
     nyse_betas = universe.loc[universe["primaryexch"] == "N", "beta_fp"]
@@ -191,6 +189,8 @@ for out, name in [(rows, "bab_series"), (decile_rows, "deciles"), (holding_rows,
     out = pd.DataFrame(out)
     out["month"] = out["month"].astype(str)
     out.to_parquet(os.path.join(DATA_DIR, name + ".parquet"), index=False)
+
+pd.concat(weight_frames).to_parquet(os.path.join(DATA_DIR, "bab_weights.parquet"), index=False)
 
 bab_series = pd.DataFrame(rows)
 print("\naverage by variant:")
