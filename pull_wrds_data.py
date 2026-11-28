@@ -86,6 +86,15 @@ def pull_factors(db):
     print(f"PS liquidity: {len(ps):,} rows")
 
 
+def pull_ted(db):
+    # TED spread (3-month LIBOR minus 3-month T-bill), daily, from the Fed's H.15
+    # rates on WRDS. It starts in 1986 and stops in January 2022 when LIBOR ended.
+    ted = db.raw_sql("SELECT date, tedrate AS ted FROM frb.rates_daily WHERE tedrate IS NOT NULL",
+                     date_cols=["date"])
+    ted.to_parquet(os.path.join(DATA_DIR, "ted_daily.parquet"), index=False)
+    print(f"TED spread: {len(ted):,} days, {ted['date'].min()} to {ted['date'].max()}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--user", required=True)
@@ -98,6 +107,7 @@ if __name__ == "__main__":
 
     # small tables first so a dropped connection during the daily pull costs less
     pull_factors(db)
+    pull_ted(db)
     pull_monthly(db)
     pull_daily(db, args.start, args.end)
 
