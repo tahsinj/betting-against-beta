@@ -11,7 +11,9 @@ Papers:
   We compare against the published version. An earlier 2018 working paper used a
   sample ending in 2017 and has slightly different numbers.
 
-All returns and alphas below are in % per month. t-stats are in brackets.
+All returns and alphas below are in % per month. t-stats are in brackets. They use the
+same standard errors as the papers: plain OLS unless the paper says otherwise, White's for
+FP Table 9, and Newey-West with 60 lags for NV test 3d and the TED tests.
 
 ## 1. Sample periods
 
@@ -70,10 +72,10 @@ and the long and short legs of BAB separately (`table2b_bab_legs_1931_2012`).
 | | FP | Ours |
 |---|---|---|
 | BAB excess return | 0.70 [7.12] | 0.77 [7.23] |
-| BAB CAPM alpha | 0.73 [7.44] | 0.81 [5.87] |
-| BAB FF3 alpha | 0.73 [7.39] | 0.81 [6.14] |
-| BAB Carhart alpha | 0.55 [5.59] | 0.60 [4.69] |
-| BAB five-factor alpha | 0.55 [4.09] | 0.62 [3.30] |
+| BAB CAPM alpha | 0.73 [7.44] | 0.81 [7.55] |
+| BAB FF3 alpha | 0.73 [7.39] | 0.81 [7.56] |
+| BAB Carhart alpha | 0.55 [5.59] | 0.60 [5.69] |
+| BAB five-factor alpha | 0.55 [4.09] | 0.62 [4.22] |
 | BAB realized beta | -0.06 | -0.06 |
 | BAB volatility (%/yr) | 10.75 | 11.51 |
 | BAB Sharpe ratio | 0.78 | 0.80 |
@@ -89,8 +91,7 @@ The pattern matches FP: flat average returns across deciles, alphas falling from
 low to high beta, Sharpe ratios falling, BAB with a large alpha and near zero beta.
 Our decile returns are about 0.1% per month higher across the board. A likely reason
 is that our sample starts in 1931 while FP's starts as soon as betas are available,
-so FP include more of the 1929-1931 crash. Our t-stats are a bit lower because we use
-Newey-West standard errors (6 lags).
+so FP include more of the 1929-1931 crash. Our t-stats are close to FP's.
 
 ### FP Table 6 (Treasuries) vs ours
 
@@ -113,7 +114,7 @@ A few things to know:
 | | FP | Ours |
 |---|---|---|
 | BAB excess return | 0.17 [6.26] | 0.18 [5.82] |
-| BAB alpha (on the bond market) | 0.16 [6.18] | 0.18 [5.66] |
+| BAB alpha (on the bond market) | 0.16 [6.18] | 0.18 [5.73] |
 | BAB realized beta | 0.01 | 0.01 |
 | BAB volatility / Sharpe | 2.43 / 0.81 | 2.60 / 0.84 |
 | Excess return P1 ... P7 | 0.05, 0.09, 0.11, 0.13, 0.13, 0.16, 0.24 | 0.05, 0.10, 0.13, 0.15, 0.17, 0.26, 0.30 |
@@ -181,7 +182,7 @@ the bias in FP-betas rather than funding constraints.
 | Test 4 | Sec 3.1, Table 2 (total only), Fig 4, Table C.10 | Turnover, trading costs, net returns, net FF5 alpha | `nv_test4_transaction_costs`, `fig4_net_of_costs` |
 | Test 4b | (our addition) | Same costs with Hasbrouck's Gibbs estimates, 1968-2009 | `nv_test4b_costs_gibbs_1968_2009` |
 | Test 5 | Sec 2.1, Tables C.7 and C.8 | Is BAB explained by profitability (RMW) and investment (CMA)? FF3 / FF5 / FF6 regressions | `nv_test5_bab_ff6`, `nv_test5b_value_bab_ff6`, `nv_test5c_net_bab_ff6` |
-| t-stats | Tables C.7 and C.8 | Our Newey-West t-stats next to plain OLS ones and NV's | `nv_tstats_nw_vs_ols` |
+| t-stats | Tables C.7 and C.8 | Our plain OLS t-stats next to Newey-West ones and NV's | `nv_tstats_nw_vs_ols` |
 | TED test | Sec 4.4, Table 4 | Does TED volatility predict the FP-beta spread between BAB's legs (Panel A), and the legs' realized beta spread (Panel B)? | `step8_ted_spread.py`, `ted_nv_table4a_fp_beta_spread`, `ted_nv_table4b_realized_beta_spread` |
 
 ### NV numbers vs ours (1968-2019)
@@ -194,27 +195,27 @@ the bias in FP-betas rather than funding constraints.
 | Correlation of BAB with equal weighted thirds | 99.6% | 99.7% | test1 |
 | Value weighted thirds: mean | 0.55 [3.47] | 0.55 [3.51] | test1 |
 | Value weighted thirds: Sharpe | 0.48 | 0.49 | test1 |
-| Value weighted thirds: FF5 / FF6 alpha | 0.24 [1.68] / 0.14 [0.96] | 0.25 [1.65] / 0.15 [0.90] | test5b |
+| Value weighted thirds: FF5 / FF6 alpha | 0.24 [1.68] / 0.14 [0.96] | 0.25 [1.77] / 0.15 [1.01] | test5b |
 | Value weighted thirds: RMW / CMA loading | 0.44 / 0.55 | 0.44 / 0.55 | test5b |
-| BAB FF3 alpha | 0.94 [7.05] | 0.91 [5.51] | test5 |
-| BAB FF5 alpha | 0.65 [5.11] | 0.63 [3.91] | test5 |
-| BAB FF6 alpha | 0.51 [4.13] | 0.48 [2.96] | test5 |
+| BAB FF3 alpha | 0.94 [7.05] | 0.91 [6.95] | test5 |
+| BAB FF5 alpha | 0.65 [5.11] | 0.63 [5.02] | test5 |
+| BAB FF6 alpha | 0.51 [4.13] | 0.48 [3.96] | test5 |
 | BAB RMW / CMA loading (FF5) | 0.56 / 0.39 | 0.57 / 0.42 | test5 |
 | BAB dollars in nano caps | $1.05 | $1.05 | test2 |
 | Smallest NYSE decile, long / short (cents per $1) | 94.6 / 26.1 | 94.4 / 26.0 | test2b |
 | Total long / short (cents per $1) | 156.4 / 72.5 | 156.3 / 72.5 | test2b |
 | Market FP-beta, mean / std | 1.046 / 0.094 | 1.046 / 0.094 | test3d |
 | Slope of market FP-beta on log vol ratio | -0.33 [-4.77], R2 48% | -0.18 [-4.23], R2 36% | test3d |
-| BAB market beta (Table 5 spec 1) | -0.06 [-1.93] | -0.06 [-0.97] | test3e |
+| BAB market beta (Table 5 spec 1) | -0.06 [-1.93] | -0.06 [-2.09] | test3e |
 | BAB on market lag 1 / lag 2 | 0.16 / 0.12 | 0.16 / 0.11 | test3e |
-| Market x vol ratio (spec 3) | -0.13 [-4.61] | -0.10 [-1.99] | test3e |
+| Market x vol ratio (spec 3) | -0.13 [-4.61] | -0.10 [-3.17] | test3e |
 | Turnover (%/yr, avg of buys and sells) | 214.4 | 210.4 | test4 |
 | Trading cost: BAB | 0.58 | 0.40 | test4 |
 | Trading cost: BAB without smallest NYSE decile | 0.22 | 0.16 | test4 |
 | Trading cost: rank x cap BAB | 0.08 | 0.06 | test4 |
 | Net mean: BAB | 0.47 [3.35] | 0.63 [4.60] | test4 |
 | Net mean: rank x cap BAB | 0.42 [2.82] | 0.45 [2.98] | test4 |
-| Net FF5 alpha: BAB | 0.17 [1.32] | 0.24 [1.37] | test4 |
+| Net FF5 alpha: BAB | 0.17 [1.32] | 0.24 [1.86] | test4 |
 
 Trading costs, 1968-2009 only (test 4b). NV don't report this period directly, so the
 NV column is backed out from their full sample and 2010-2019 numbers:
@@ -233,7 +234,7 @@ Test 3b, NV's version (BAB built from 5-year OLS betas on 3-day returns, Appendi
 | Sharpe ratio, BAB / OLS version | 1.07 / 1.05 | 1.05 / 1.04 |
 | Alpha of one on the other, alone or with FF6 | not significant | -0.01 to 0.07, t below 1.6 |
 
-Our own version (1-year daily OLS) has a realized beta of 0.28 [3.46] and is only
+Our own version (1-year daily OLS) has a realized beta of 0.28 [5.78] and is only
 64% correlated with BAB. NV's version has a realized beta of -0.09, like BAB.
 
 Test 3f, realized high minus low beta spread (NV Fig 5). NV give numbers for their best
@@ -252,7 +253,9 @@ FP, as in NV. With equal weights FP is slightly ahead. NV don't say which weight
 use.
 
 t-stats (`nv_tstats_nw_vs_ols`). Plain OLS t-stats match NV almost exactly, so NV
-appear to use ordinary OLS standard errors:
+appear to use ordinary OLS standard errors. That is why our tables use plain OLS too.
+Newey-West t-stats are lower but tell the same story, except for value weighted BAB,
+which is insignificant either way:
 
 | | NV | Ours, plain OLS | Ours, Newey-West (6 lags) |
 |---|---|---|---|
@@ -306,11 +309,12 @@ return uses the leg's start-of-month weights, and its one-month beta is a Dimson
   smaller slope on the vol ratio. NV's 2018 draft reported -0.21, so they changed
   something between versions that we can't see. We tried a couple of other vol ratio
   definitions without closing the gap.
-- **t-stats.** Our tables use Newey-West standard errors with 6 lags (60 lags for test 3d
-  and the TED tests, as NV do), so our t-stats are lower than NV's. NV don't say which
-  standard errors they use for most tables, but `nv_tstats_nw_vs_ols` shows their numbers
-  are plain OLS t-stats. Newey-West is the more careful choice for monthly returns, so we
-  keep it and mention this in the report.
+- **t-stats.** We use the same standard errors as the papers. NV don't say which ones
+  they use for most tables, but `nv_tstats_nw_vs_ols` shows their numbers are plain OLS
+  t-stats, and FP don't say either for Tables 3 and 6. Where a paper does say (Newey-West
+  with 60 lags for NV test 3d and the TED tests, White's for FP Table 9), we do the same.
+  Newey-West with 6 lags gives lower t-stats (table above), which is worth a sentence in
+  the report as a robustness check.
 
 ### Not implemented
 
@@ -336,11 +340,11 @@ decile tables `post_table3_deciles_ew_2012_2025` and `_vw_`).
 
 | Apr 2012 - Dec 2025 | Mean | FF6 alpha |
 |---|---|---|
-| BAB (ours) | 0.72 [3.49] | 0.61 [3.43] |
-| BAB net of costs | 0.48 [2.28] | 0.39 [2.10] |
-| Value weighted thirds | -0.04 [-0.11] | -0.22 [-0.84] |
-| rank x cap BAB | -0.02 [-0.05] | -0.23 [-0.93] |
-| AQR BAB | 0.52 [2.74] | 0.37 [2.11] |
+| BAB (ours) | 0.72 [3.49] | 0.61 [3.19] |
+| BAB net of costs | 0.48 [2.28] | 0.39 [1.97] |
+| Value weighted thirds | -0.04 [-0.11] | -0.22 [-0.83] |
+| rank x cap BAB | -0.02 [-0.05] | -0.23 [-0.95] |
+| AQR BAB | 0.52 [2.74] | 0.37 [2.07] |
 
 The equal weighted version kept working after 2012, but the versions an investor
 could realistically trade at size (value weighted, rank x cap) earned nothing. The
@@ -429,7 +433,7 @@ controls in column 2 are added.
 ## 8. Things for the group to check
 
 - The report should state FP's assumptions and our choices that differ from the papers
-  (section 4 "Differences from NV", Newey-West t-stats, the 1931 start).
+  (section 4 "Differences from NV", the standard errors, the 1931 start).
 - FP Table 3 returns are about 0.1% higher in our version for every decile. Is the
   start date explanation good enough, or should we try starting earlier?
 - Which NV numbers to put in the report tables: the published 2022 ones above, not the 2018 draft.
