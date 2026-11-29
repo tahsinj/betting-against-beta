@@ -13,8 +13,8 @@ pip install -r requirements.txt
 
 ## Data
 
-CRSP (CIZ / v2 format), the Fama-French and Pastor-Stambaugh factors and the daily
-TED spread come from WRDS. The first run asks for your WRDS password and a Duo push:
+CRSP (CIZ / v2 format), the Fama-French and Pastor-Stambaugh factors, the daily
+TED spread and CRSP's monthly Treasury indexes come from WRDS. The first run asks for your WRDS password and a Duo push:
 
 ```bash
 python pull_wrds_data.py --user YOUR_WRDS_USERNAME --start 1925 --end 2025
@@ -56,7 +56,7 @@ Run the steps in order. Each one reads the output of the previous steps from `da
 | `step4_replication.py` | FP tables for 1931 to March 2012 and comparison with AQR's BAB | tables 1-3, figures 1-2 |
 | `step5_novy_marx_velikov.py` | NV tests on their sample (1968-2019) | `nv_test*` tables, figures 3, 4, 6 |
 | `step6_post_publication.py` | Before vs after FP's sample (April 2012 to 2025) | `post_*` tables, figure 5 |
-| `step7_treasury_bab.py` | BAB in US Treasuries (FP Table 6) and NV style checks on it, before and after 2012 | `bonds_*` tables, figure 7, `data/treasury_*.parquet` |
+| `step7_treasury_bab.py` | BAB in US Treasuries (FP Table 6) and NV style checks on it, before and after 2012, plus a check on CRSP's Treasury indexes | `bonds_*` tables, figure 7, `data/treasury_*.parquet` |
 | `step8_ted_spread.py` | TED spread tests: FP Tables 9 and 10, NV Table 4, on stocks and Treasury BAB, before and after 2012, and again with a SOFR spread for 2018-2025 | `ted_*`, `ted_bonds_*`, `sofr_*` tables |
 
 See `REPLICATION_NOTES.md` for what was implemented from each paper, what was left out, and our numbers next to the published ones.

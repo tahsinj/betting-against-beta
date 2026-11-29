@@ -26,6 +26,7 @@ FP Table 9, and Newey-West with 60 lags for NV test 3d and the TED tests.
 | Post-publication (step 6) | Apr 2012 - Dec 2025 | 165 | Everything after FP's sample. This is our own extension, not from either paper. |
 | Treasury BAB (step 7) | Jul 1964 - Mar 2012 | 573 | FP's Treasury sample is 1952 - Mar 2012, but the Fed yield curve we use starts in June 1961 and the correlations need 3 years first. |
 | Treasury BAB after FP (step 7) | Apr 2012 - Dec 2025 | 165 | Our extension. |
+| Treasury BAB on CRSP indexes (step 7) | Jan 1952 - Mar 2012, Apr 2012 - Dec 2024 | 723, 153 | Robustness check. Same start as FP. CRSP's indexes end in Dec 2024. |
 | FP TED tests (step 8) | Jan 1986 - Mar 2012 | 314 | FP start in Dec 1984. Our TED data (Fed H.15 via WRDS) start in Jan 1986. |
 | NV TED test (step 8) | Jan 1986 - Dec 2019 | 408 | Same as NV Table 4. |
 | TED tests after FP (step 8) | Apr 2012 - Jan 2022 | 118 | Our extension. Stops when the TED data end. Regressions that only use the volatility ratio run to Dec 2025 (165 months). |
@@ -44,8 +45,10 @@ plus `BOND_START` in step 7 and `TED_START` in step 8.
 - AQR's maintained US BAB factor (AQR data library), only used to check our BAB.
 - Hasbrouck's Gibbs effective cost estimates, only used for the cost robustness check.
 - The Fed's zero-coupon Treasury yield curve (Gurkaynak, Sack and Wright 2007), used to
-  build the Treasury maturity buckets in step 7. FP use the CRSP Treasury database,
-  which our WRDS subscription doesn't include.
+  build the Treasury maturity buckets in step 7. FP use the CRSP Fama bond portfolios
+  from the CRSP Treasury database, which our WRDS subscription doesn't include.
+- CRSP's monthly Treasury indexes (`crsp.mcti` on WRDS, which our subscription does
+  include), only used to check the Treasury BAB in step 7.
 - SOFR, the 3-month and 4-week T-bill rates and the Fed's rate on bank reserves (IOER,
   then IORB from July 2021), daily from FRED, for the SOFR version of the TED tests.
 - The daily TED spread (3-month LIBOR minus 3-month T-bill) from the Fed's H.15 rates
@@ -131,6 +134,34 @@ A few things to know:
 Very close, except P6 (our 7.5-year bond is riskier than the average bond in FP's
 5-10 year bucket). Alphas fall with maturity and the short end has the best Sharpe
 ratio, as in FP.
+
+### Check: the same test on CRSP's Treasury indexes
+
+Our WRDS subscription doesn't have FP's Fama bond portfolios, but it does have CRSP's
+monthly Treasury indexes (`crsp.mcti`): the return on the real Treasury bond closest to
+1, 2, 5, 7, 10, 20 and 30 years to maturity. They are not FP's buckets (nothing shorter
+than a year, and one bond per maturity), but they are real bond prices and start in
+1941, so this version can start in January 1952 like FP. Betas and rank weights are the
+same as above (`bonds_table6_crsp_indexes`, `bonds_table6_crsp_indexes_post_2012`).
+
+| | FP (1952-2012) | CRSP indexes (1952-2012) | Fed curve (1964-2012) |
+|---|---|---|---|
+| BAB excess return | 0.17 [6.26] | 0.21 [4.88] | 0.18 [5.82] |
+| BAB alpha (on the bond market) | 0.16 [6.18] | 0.21 [4.84] | 0.18 [5.73] |
+| BAB realized beta | 0.01 | 0.01 | 0.01 |
+| BAB volatility / Sharpe | 2.43 / 0.81 | 3.97 / 0.63 | 2.60 / 0.84 |
+| Alpha, shortest ... longest | 0.03 ... -0.07 | 0.06 [5.15] ... -0.09 [-2.46] | 0.03 ... -0.08 |
+
+- Same result on real bonds: alphas fall with maturity and BAB has a large alpha with
+  a beta of zero. BAB is more volatile here, likely because the shortest index is a
+  1-year bond (FP's and ours are around 6 months) and each index is a single bond.
+- On the months both versions share, the two BABs have a correlation of 0.77 before
+  2012 and 0.91 after, and the two bond markets 0.96 and 0.98 (`bonds_crsp_vs_fed_curve`).
+- After 2012 BAB is not significant in either version: 0.10 [0.82] on the CRSP indexes,
+  0.08 [1.09] on the Fed curve (Apr 2012 - Dec 2024).
+
+So the Fed curve version stays the main one because it copies FP's buckets, and the
+CRSP indexes show the result isn't caused by building bonds off a fitted curve.
 
 ### FP Tables 9 and 10 (TED spread) vs ours
 
