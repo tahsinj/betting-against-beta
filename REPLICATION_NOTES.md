@@ -30,6 +30,7 @@ FP Table 9, and Newey-West with 60 lags for NV test 3d and the TED tests.
 | NV TED test (step 8) | Jan 1986 - Dec 2019 | 408 | Same as NV Table 4. |
 | TED tests after FP (step 8) | Apr 2012 - Jan 2022 | 118 | Our extension. Stops when the TED data end. Regressions that only use the volatility ratio run to Dec 2025 (165 months). |
 | TED tests on Treasury BAB (step 8) | same as the three rows above | | Our extension. |
+| SOFR spread tests, stocks and Treasuries (step 8) | Apr 2018 - Dec 2025 | 92 | Our extension. SOFR starts in April 2018. |
 
 The dates are set in `helpers.py` (`FP_START`, `FP_END`, `NV_START`, `NV_END`, `POST_START`, `POST_END`),
 plus `BOND_START` in step 7 and `TED_START` in step 8.
@@ -45,6 +46,8 @@ plus `BOND_START` in step 7 and `TED_START` in step 8.
 - The Fed's zero-coupon Treasury yield curve (Gurkaynak, Sack and Wright 2007), used to
   build the Treasury maturity buckets in step 7. FP use the CRSP Treasury database,
   which our WRDS subscription doesn't include.
+- SOFR, the 3-month and 4-week T-bill rates and the Fed's rate on bank reserves (IOER,
+  then IORB from July 2021), daily from FRED, for the SOFR version of the TED tests.
 - The daily TED spread (3-month LIBOR minus 3-month T-bill) from the Fed's H.15 rates
   on WRDS. It runs from 1986 to January 2022, when the Fed stopped its LIBOR based
   series while LIBOR was being phased out (3-month US dollar LIBOR itself ran until June 2023).
@@ -431,6 +434,51 @@ controls in column 2 are added.
   maturities. It is a yield curve effect, not necessarily a sign that investors are
   funding constrained.
 
+### Replacing TED with a SOFR spread (2018-2025)
+
+TED needs LIBOR, so it ends in 2022. SOFR is the rate that replaced LIBOR, so we tried a
+SOFR spread in its place and reran all five tables for stocks and Treasuries
+(`sofr_*`, `sofr_bonds_*`). The catch is that SOFR is a different kind of rate. LIBOR
+was what banks paid to borrow from each other unsecured for 3 months, so it carried
+bank credit risk. SOFR is an overnight loan backed by Treasuries, so it has almost
+none. That was the whole point of the switch, but bank credit risk is exactly what TED
+was measuring.
+
+We tried three versions (`sofr_vs_ted`, April 2018 - January 2022 where both exist):
+
+| | std (%) | corr with TED level | corr with TED vol |
+|---|---|---|---|
+| SOFR minus the Fed's rate on reserves (used) | 0.10 | 0.16 | 0.08 |
+| SOFR minus 3-month T-bill | 0.23 | 0.01 | 0.10 |
+| SOFR minus 4-week T-bill | 0.18 | 0.14 | 0.12 |
+
+None of them moves with TED. We use SOFR minus the reserve rate because both are
+overnight rates. SOFR minus the 3-month T-bill is the closest copy of TED, but it mixes
+an overnight rate with a 3-month one, so it mostly tracks expected rate changes (about
+-1% during the 2022 hikes). The 4-week version jumps around in the 2023 debt ceiling
+standoff. The reserve rate version does pick up the real repo market scares (September
+2019, March 2020).
+
+| Apr 2018 - Dec 2025 | Stocks | Treasuries |
+|---|---|---|
+| FP Table 9 (1): lagged SOFR spread | 0.001 [0.04] | 0.014 [2.17] |
+| FP Table 9 (1): change in SOFR spread | -0.012 [-0.59] | 0.007 [1.05] |
+| FP Table 10A: std of betas, high minus low vol | -0.01 [-0.31] | -0.13 [-1.25] |
+| FP Table 10D: BAB beta, high minus low vol | -0.25 [-2.08] | -0.20 [-1.10] |
+| NV Table 4A (1): SOFR vol on FP-beta spread | -0.02 [-2.29] | -0.01 [-0.51] |
+| NV Table 4A (4): vol ratio, adj. R2 | -0.14 [-4.78], 75.1% | -0.15 [-1.99], 29.8% |
+| NV Table 4A (5): SOFR vol with vol ratio | -0.01 [-0.51] | 0.01 [0.75] |
+| NV Table 4B (1): SOFR vol on realized spread | 0.02 [0.60] | -0.03 [-1.28] |
+
+Nothing here supports FP. BAB doesn't lose money when the SOFR spread rises, betas don't
+compress, and BAB's stock market beta actually falls in high volatility months (the
+opposite of FP's prediction). NV's result holds again for stocks: the volatility ratio
+explains 75% of the FP-beta spread and the SOFR spread adds nothing. Given how little
+the SOFR spread looks like TED and that there are only 92 months, we read this as "the
+SOFR spread is not a good funding stress measure", not as evidence against FP. A spread
+built from unsecured borrowing (e.g. 3-month financial commercial paper minus the
+T-bill, from 1997) would be closer to TED if the group wants another try.
+
 ## 8. Things for the group to check
 
 - The report should state FP's assumptions and our choices that differ from the papers
@@ -447,3 +495,5 @@ controls in column 2 are added.
 - Section 7: in bonds the betas do compress, but Treasury BAB returns don't act the way
   FP predict. Is the yield curve explanation convincing, and do we want it in the report
   or the talk?
+- The SOFR spread tests (end of section 7): keep as a short "we tried this" paragraph, or
+  drop? The SOFR spread barely moves with TED, so the results don't say much either way.

@@ -28,6 +28,10 @@ robustness check on trading costs) are the text file on his
 [updated Gibbs estimates page](https://pages.stern.nyu.edu/~jhasbrou/Research/GibbsCurrent/gibbsCurrentIndex.html).
 They run up to 2009.
 
+The same script also downloads SOFR, the 3-month and 4-week T-bill rates and the Fed's
+rate on bank reserves from [FRED](https://fred.stlouisfed.org) (no login needed). Step 8
+uses them as a stand-in for the TED spread after 2018.
+
 The Treasury yield curve (`data/feds200628.csv`, used for the Treasury BAB in step 7) is
 the Gurkaynak, Sack and Wright zero-coupon curve, the CSV link on the Fed's
 [yield curve page](https://www.federalreserve.gov/data/nominal-yield-curve.htm).
@@ -53,7 +57,7 @@ Run the steps in order. Each one reads the output of the previous steps from `da
 | `step5_novy_marx_velikov.py` | NV tests on their sample (1968-2019) | `nv_test*` tables, figures 3, 4, 6 |
 | `step6_post_publication.py` | Before vs after FP's sample (April 2012 to 2025) | `post_*` tables, figure 5 |
 | `step7_treasury_bab.py` | BAB in US Treasuries (FP Table 6) and NV style checks on it, before and after 2012 | `bonds_*` tables, figure 7, `data/treasury_*.parquet` |
-| `step8_ted_spread.py` | TED spread tests: FP Tables 9 and 10, NV Table 4, on stocks and Treasury BAB, before and after 2012 | `ted_*` and `ted_bonds_*` tables |
+| `step8_ted_spread.py` | TED spread tests: FP Tables 9 and 10, NV Table 4, on stocks and Treasury BAB, before and after 2012, and again with a SOFR spread for 2018-2025 | `ted_*`, `ted_bonds_*`, `sofr_*` tables |
 
 See `REPLICATION_NOTES.md` for what was implemented from each paper, what was left out, and our numbers next to the published ones.
 
