@@ -14,12 +14,22 @@
 #   2. US stocks after 2012 (our extension)
 #   3. Treasury BAB from step 7, on both samples (our extension: FP only use
 #      Treasuries inside their pooled "all assets" regressions, NV only do stocks)
+# and then once more for stocks and Treasuries with a SOFR spread in place of TED,
+# April 2018 - December 2025 (our extension, see below).
 #
 # TED volatility in a month = std of the daily changes in the TED spread that month
 # (FP's definition, NV use the same one). Our TED data start in January 1986, FP's
 # in December 1984. The TED data end in January 2022, when the Fed stopped its LIBOR
-# based series (LIBOR was being phased out). After 2012 the TED regressions therefore stop in early 2022, while the ones
-# that only use the volatility ratio run to the end of 2025.
+# based series (LIBOR was being phased out). After 2012 the TED regressions therefore
+# stop in early 2022, while the ones that only use the volatility ratio run to the
+# end of 2025.
+#
+# SOFR spread = SOFR minus the rate the Fed pays on bank reserves (IOER, IORB from
+# July 2021). SOFR is an overnight rate, so we compare it with another overnight
+# rate. SOFR minus the 3-month T-bill (the closest copy of TED) mostly tracks
+# expected rate changes, e.g. it is about -1% during the 2022 hikes. Neither is
+# really like TED: SOFR loans are backed by Treasuries, so there is almost no bank
+# credit risk in it. Table sofr_vs_ted shows how little the versions move with TED.
 
 import os
 
@@ -31,16 +41,40 @@ from helpers import (DATA_DIR, FP_END, NV_END, POST_END, POST_START, load_bab, l
                      regress, save_table, subsample)
 
 TED_START = "1986-01"
+SOFR_START = "2018-04"   # first month of SOFR
 # NV and FP use 60 lags on 25-35 years of data. After 2012 we only have 10-14 years,
 # so we use 12 lags there.
 LONG_LAGS, SHORT_LAGS = 60, 12
 factors = load_factors()
 
-# --- monthly TED level and volatility ---------------------------------------------
+# --- monthly spread level and volatility ------------------------------------------
+
+
+def monthly(daily):
+    """Level at the end of each month and std of the daily changes in the month."""
+    months = daily.index.to_period("M")
+    return daily.groupby(months).last(), daily.diff().groupby(months).std()
+
 
 ted = pd.read_parquet(os.path.join(DATA_DIR, "ted_daily.parquet")).set_index("date")["ted"]
-ted_level = ted.groupby(ted.index.to_period("M")).last()   # in percent
-ted_vol = ted.diff().groupby(ted.index.to_period("M")).std()
+ted_level, ted_vol = monthly(ted)   # in percent
+
+rates = pd.read_parquet(os.path.join(DATA_DIR, "sofr_daily.parquet")).set_index("date")
+versions = {"SOFR minus reserve rate (used)": rates["sofr"] - rates["reserve_rate"],
+            "SOFR minus 3-month T-bill": rates["sofr"] - rates["tbill_3m"],
+            "SOFR minus 4-week T-bill": rates["sofr"] - rates["tbill_4wk"]}
+
+# how much do the SOFR versions look like TED where both exist (Apr 2018 - Jan 2022)?
+rows = {}
+for name, daily in versions.items():
+    level, vol = monthly(daily)
+    rows[name] = {"mean": daily.mean(), "std": daily.std(), "min": daily.min(), "max": daily.max(),
+                  "corr with TED level": level.corr(ted_level), "corr with TED vol": vol.corr(ted_vol)}
+save_table(pd.DataFrame(rows).T.round(2), "sofr_vs_ted")
+
+sofr_level, sofr_vol = monthly(versions["SOFR minus reserve rate (used)"])
+TED = ("TED", ted_level, ted_vol)
+SOFR = ("SOFR spread", sofr_level, sofr_vol)
 
 
 def coef_table(y, X, specs, lags):
@@ -57,28 +91,29 @@ def coef_table(y, X, specs, lags):
     return pd.DataFrame(cols).reindex(rows).rename(index={"const": "intercept"}).fillna("")
 
 
-def fp_table9(bab, market, start, end):
+def fp_table9(bab, market, spread, start, end):
     """FP Table 9 columns 1-2. FP use White standard errors here (Newey-West with 0
     lags is the same thing). Their column 2 also controls for lagged inflation and
-    a short volatility strategy, which we don't have."""
+    a short volatility strategy, which we don't have. spread is (name, level, vol)."""
+    name, level, vol = spread
     X = pd.DataFrame({
-        "lagged TED": ted_level.shift(1),
-        "change in TED": ted_level - ted_level.shift(1),
+        f"lagged {name}": level.shift(1),
+        f"change in {name}": level - level.shift(1),
         "beta spread": (bab["beta_H"] - bab["beta_L"]) / (bab["beta_H"] * bab["beta_L"]),
         "lagged BAB": bab["bab"].shift(1),
         "market return": market,
     })
     y = subsample(bab["bab"], start, end)
-    return coef_table(y, X, {"(1)": ["lagged TED", "change in TED"],
-                             "(2)": ["lagged TED", "change in TED", "beta spread", "lagged BAB", "market return"]},
+    both = [f"lagged {name}", f"change in {name}"]
+    return coef_table(y, X, {"(1)": both, "(2)": both + ["beta spread", "lagged BAB", "market return"]},
                       lags=0)
 
 
-def ted_vol_groups(start, end):
-    """Dummies for low / medium / high TED volatility (P1 / P2 / P3) in the previous
-    month, so they are known when the month starts. Breakpoints are the thirds of
-    the sample, as in FP."""
-    vol_prev = subsample(ted_vol.shift(1), start, end).dropna()
+def vol_groups(vol, start, end):
+    """Dummies for low / medium / high TED (or SOFR spread) volatility (P1 / P2 / P3)
+    in the previous month, so they are known when the month starts. Breakpoints are
+    the thirds of the sample, as in FP."""
+    vol_prev = subsample(vol.shift(1), start, end).dropna()
     group = pd.qcut(vol_prev, 3, labels=["P1", "P2", "P3"])
     return pd.get_dummies(group).astype(float)
 
@@ -126,39 +161,44 @@ def dispersion_of(betas):
     })
 
 
-def nv_table4(bab, realized, vol_ratio, start, end, lags):
+def nv_table4(bab, realized, vol_ratio, spread, start, end, lags):
     """NV Table 4. NV scale the predictors to mean 0 and std 1 over the sample, so
     a slope is the effect of a one standard deviation change."""
+    name, level, vol = spread
     fp_spread = bab["beta_H"] - bab["beta_L"]
-    X = pd.DataFrame({"TED vol": ted_vol.shift(1), "TED": ted_level.shift(1),
+    X = pd.DataFrame({f"{name} vol": vol.shift(1), name: level.shift(1),
                       "log vol ratio": vol_ratio.shift(1), "FP-beta spread": fp_spread,
                       "lagged realized spread": realized.shift(1)})
     X = subsample(X, start, end)
     X = (X - X.mean()) / X.std()
 
     panel_a = coef_table(subsample(fp_spread, start, end), X,
-                         {"(1)": ["TED vol"], "(2)": ["TED"], "(3)": ["TED vol", "TED"],
-                          "(4)": ["log vol ratio"], "(5)": ["TED vol", "log vol ratio"],
-                          "(6)": ["TED", "log vol ratio"]}, lags)
+                         {"(1)": [f"{name} vol"], "(2)": [name], "(3)": [f"{name} vol", name],
+                          "(4)": ["log vol ratio"], "(5)": [f"{name} vol", "log vol ratio"],
+                          "(6)": [name, "log vol ratio"]}, lags)
     panel_b = coef_table(subsample(realized, start, end), X,
-                         {"(1)": ["TED vol"], "(2)": ["TED"], "(3)": ["log vol ratio"],
+                         {"(1)": [f"{name} vol"], "(2)": [name], "(3)": ["log vol ratio"],
                           "(4)": ["FP-beta spread"], "(5)": ["lagged realized spread"],
-                          "(6)": ["TED vol", "TED", "log vol ratio", "FP-beta spread", "lagged realized spread"]},
+                          "(6)": [f"{name} vol", name, "log vol ratio", "FP-beta spread", "lagged realized spread"]},
                          lags)
     return panel_a, panel_b
 
 
-def run_all(prefix, bab, market, dispersion, controls, realized, vol_ratio):
-    """All five tables on FP's sample, NV's sample and after 2012."""
-    for suffix, (fp_start, fp_end, nv_start, nv_end, lags) in {
-            "": (TED_START, FP_END, TED_START, NV_END, LONG_LAGS),
-            "_post_2012": (POST_START, POST_END, POST_START, POST_END, SHORT_LAGS)}.items():
-        save_table(fp_table9(bab, market, fp_start, fp_end), f"{prefix}fp_table9{suffix}")
-        dummies = ted_vol_groups(fp_start, fp_end)
+# table name suffix -> (start and end for the FP tables, start and end for NV's, lags)
+TED_SAMPLES = {"": (TED_START, FP_END, TED_START, NV_END, LONG_LAGS),
+               "_post_2012": (POST_START, POST_END, POST_START, POST_END, SHORT_LAGS)}
+SOFR_SAMPLES = {"": (SOFR_START, POST_END, SOFR_START, POST_END, SHORT_LAGS)}
+
+
+def run_all(prefix, samples, spread, bab, market, dispersion, controls, realized, vol_ratio):
+    """All five tables for each sample."""
+    for suffix, (fp_start, fp_end, nv_start, nv_end, lags) in samples.items():
+        save_table(fp_table9(bab, market, spread, fp_start, fp_end), f"{prefix}fp_table9{suffix}")
+        dummies = vol_groups(spread[2], fp_start, fp_end)
         save_table(fp_table10a(dispersion, dummies, lags), f"{prefix}fp_table10a_dispersion{suffix}")
         save_table(fp_table10d(bab["bab"], market, controls, dummies, lags),
                    f"{prefix}fp_table10d_conditional_beta{suffix}")
-        panel_a, panel_b = nv_table4(bab, realized, vol_ratio, nv_start, nv_end, lags)
+        panel_a, panel_b = nv_table4(bab, realized, vol_ratio, spread, nv_start, nv_end, lags)
         save_table(panel_a, f"{prefix}nv_table4a_fp_beta_spread{suffix}")
         save_table(panel_b, f"{prefix}nv_table4b_realized_beta_spread{suffix}")
 
@@ -214,7 +254,9 @@ realized = leg_daily.groupby(leg_daily.index.to_period("M")).apply(
 
 stock_controls = {"CAPM": factors[[]], "three factors": factors[["smb", "hml"]],
                   "four factors": factors[["smb", "hml", "umd"]]}
-run_all("ted_", bab, factors["mktrf"], stock_dispersion, stock_controls, realized, vol_ratio)
+for prefix, samples, spread in [("ted_", TED_SAMPLES, TED), ("sofr_", SOFR_SAMPLES, SOFR)]:
+    run_all(prefix, samples, spread, bab, factors["mktrf"], stock_dispersion, stock_controls,
+            realized, vol_ratio)
 
 # --- Treasuries (step 7) ----------------------------------------------------------------
 
@@ -236,5 +278,6 @@ bond_vol_ratio = np.log(log_bond.rolling(12).std() / log_bond.rolling(60).std())
 
 # only seven bond buckets, so the dispersion is across seven betas each month.
 # The market beta is against the bond market, with no other factors.
-run_all("ted_bonds_", bond_bab, bond_market, dispersion_of(bond_betas),
-        {"bond market only": bond_market.to_frame()[[]]}, bond_bab["realized spread"], bond_vol_ratio)
+for prefix, samples, spread in [("ted_bonds_", TED_SAMPLES, TED), ("sofr_bonds_", SOFR_SAMPLES, SOFR)]:
+    run_all(prefix, samples, spread, bond_bab, bond_market, dispersion_of(bond_betas),
+            {"bond market only": bond_market.to_frame()[[]]}, bond_bab["realized spread"], bond_vol_ratio)

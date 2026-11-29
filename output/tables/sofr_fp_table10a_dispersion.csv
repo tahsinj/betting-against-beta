@@ -1,0 +1,7 @@
+,standard deviation,mean absolute deviation,interquintile range
+all,0.3,0.23,0.46
+P1,0.3,0.23,0.46
+P2,0.32,0.24,0.48
+P3,0.29,0.22,0.44
+P3 minus P1,-0.01,-0.01,-0.03
+t (P3 minus P1),-0.31,-0.46,-0.66

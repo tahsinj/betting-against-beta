@@ -96,6 +96,24 @@ def pull_ted(db):
     print(f"TED spread: {len(ted):,} days, {ted['date'].min()} to {ted['date'].max()}")
 
 
+def pull_sofr():
+    # SOFR (overnight repo rate secured by Treasuries), the 3-month and 4-week T-bill
+    # rates, and the rate the Fed pays banks on reserves (IOER until July 2021, IORB
+    # after), daily, from FRED. Not on WRDS, but FRED needs no login. Used in step 8
+    # as a stand-in for the TED spread after LIBOR. FRED marks missing days with "."
+    def fred(series):
+        url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + series
+        df = pd.read_csv(url, na_values=".", parse_dates=["observation_date"], index_col=0)
+        return df.iloc[:, 0]
+
+    reserves = pd.concat([fred("IOER"), fred("IORB")]).sort_index()
+    rates = pd.DataFrame({"sofr": fred("SOFR"), "tbill_3m": fred("DTB3"), "tbill_4wk": fred("DTB4WK"),
+                          "reserve_rate": reserves[~reserves.index.duplicated()]}).dropna()
+    rates.index.name = "date"
+    rates.reset_index().to_parquet(os.path.join(DATA_DIR, "sofr_daily.parquet"), index=False)
+    print(f"SOFR and other rates: {len(rates):,} days, {rates.index.min()} to {rates.index.max()}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--user", required=True)
@@ -109,6 +127,7 @@ if __name__ == "__main__":
     # small tables first so a dropped connection during the daily pull costs less
     pull_factors(db)
     pull_ted(db)
+    pull_sofr()
     pull_monthly(db)
     pull_daily(db, args.start, args.end)
 

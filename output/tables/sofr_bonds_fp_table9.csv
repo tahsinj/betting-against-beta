@@ -1,0 +1,9 @@
+,(1),(2)
+intercept,-0.000 [-0.01],0.003 [1.38]
+lagged SOFR spread,0.014 [2.17],0.008 [1.19]
+change in SOFR spread,0.007 [1.05],0.004 [0.68]
+beta spread,,-0.000 [-1.41]
+lagged BAB,,0.111 [0.92]
+market return,,0.144 [1.33]
+adj. R2 (%),1.0,5.2
+months,92,92
