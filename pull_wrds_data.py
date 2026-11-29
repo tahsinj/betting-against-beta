@@ -96,6 +96,20 @@ def pull_ted(db):
     print(f"TED spread: {len(ted):,} days, {ted['date'].min()} to {ted['date'].max()}")
 
 
+def pull_treasury_indexes(db):
+    # CRSP monthly Treasury indexes: returns on the bond closest to 1, 2, 5, 7, 10,
+    # 20 and 30 years to maturity. Used in step 7 to check the Treasury BAB we build
+    # from the Fed yield curve. FP's Fama bond portfolios are in the full CRSP
+    # Treasury database, which our WRDS subscription doesn't include.
+    tsy = db.raw_sql("""
+        SELECT caldt AS date, b1ret, b2ret, b5ret, b7ret, b10ret, b20ret, b30ret
+        FROM crsp.mcti
+        WHERE b1ret IS NOT NULL
+    """, date_cols=["date"])
+    tsy.to_parquet(os.path.join(DATA_DIR, "crsp_treasury_indexes.parquet"), index=False)
+    print(f"CRSP Treasury indexes: {len(tsy):,} months, {tsy['date'].min()} to {tsy['date'].max()}")
+
+
 def pull_sofr():
     # SOFR (overnight repo rate secured by Treasuries), the 3-month and 4-week T-bill
     # rates, and the rate the Fed pays banks on reserves (IOER until July 2021, IORB
@@ -127,6 +141,7 @@ if __name__ == "__main__":
     # small tables first so a dropped connection during the daily pull costs less
     pull_factors(db)
     pull_ted(db)
+    pull_treasury_indexes(db)
     pull_sofr()
     pull_monthly(db)
     pull_daily(db, args.start, args.end)

@@ -15,6 +15,9 @@
 # market. FP's Table 6 ex-ante betas (0.14 for the shortest bucket) are only
 # possible without shrinkage towards one, so bond betas are not shrunk.
 #
+# As a check we also run FP's Table 6 on CRSP's monthly Treasury indexes (real bonds at
+# fixed maturities of 1 to 30 years), which our WRDS subscription does include.
+#
 # Outputs: bonds_* tables and fig7_treasury_bab, plus data/treasury_*.parquet for
 # the TED spread tests in step 8
 
@@ -91,12 +94,16 @@ market = bonds.mean(axis=1).rename("bond market")    # equal-weighted, as in FP 
 
 # --- betas and BAB ----------------------------------------------------------------
 
-log_x = np.log1p(bonds)
-log_m = np.log1p(market)
-vol = log_x.rolling(VOL_WINDOW, min_periods=VOL_MIN).std()
-mkt_vol = log_m.rolling(VOL_WINDOW, min_periods=VOL_MIN).std()
-corr = log_x.rolling(CORR_WINDOW, min_periods=CORR_MIN).corr(log_m)
-beta = corr * vol.div(mkt_vol, axis=0)
+def bond_betas(excess, market):
+    """FP's betas for monthly data: 1-year volatility times 5-year correlation."""
+    log_x, log_m = np.log1p(excess), np.log1p(market)
+    vol = log_x.rolling(VOL_WINDOW, min_periods=VOL_MIN).std()
+    mkt_vol = log_m.rolling(VOL_WINDOW, min_periods=VOL_MIN).std()
+    corr = log_x.rolling(CORR_WINDOW, min_periods=CORR_MIN).corr(log_m)
+    return corr * vol.div(mkt_vol, axis=0)
+
+
+beta = bond_betas(bonds, market)
 
 
 def leg_weights(b, scheme):
@@ -180,10 +187,10 @@ for name, df in {"treasury_monthly": pd.concat([bonds, market], axis=1),
 # --- FP Table 6 ---------------------------------------------------------------------
 
 
-def table6(start, end):
+def table6(bonds, beta, bab, market, start, end):
     table = {}
     excess = subsample(bonds, start, end).copy()
-    excess["BAB"] = subsample(fp_bab["bab"], start, end)
+    excess["BAB"] = subsample(bab, start, end)
     for col in excess.columns:
         r = excess[col].dropna()
         fit = regress(r, market)
@@ -201,8 +208,54 @@ def table6(start, end):
 
 
 first_month = str(fp_bab.index.min())
-save_table(table6(first_month, FP_END), "bonds_table6_treasury_bab")
-save_table(table6(POST_START, POST_END), "bonds_table6_post_2012")
+save_table(table6(bonds, beta, fp_bab["bab"], market, first_month, FP_END), "bonds_table6_treasury_bab")
+save_table(table6(bonds, beta, fp_bab["bab"], market, POST_START, POST_END), "bonds_table6_post_2012")
+
+# --- check: the same BAB on CRSP's Treasury indexes ---------------------------------
+
+# CRSP's monthly Treasury indexes are returns on real bonds (the one closest to 1, 2,
+# 5, 7, 10, 20 and 30 years to maturity) instead of bonds priced off a fitted curve.
+# They are not FP's maturity buckets (nothing under a year), but they start in 1941,
+# so this version can start in January 1952 like FP. They end in December 2024.
+CRSP_END = "2024-12"
+crsp_tsy = pd.read_parquet(os.path.join(DATA_DIR, "crsp_treasury_indexes.parquet"))
+crsp_tsy.index = crsp_tsy.pop("date").dt.to_period("M")
+crsp_tsy.columns = ["1y", "2y", "5y", "7y", "10y", "20y", "30y"]
+crsp_bonds = crsp_tsy.sub(rf.reindex(crsp_tsy.index), axis=0)
+crsp_market = crsp_bonds.mean(axis=1).rename("bond market")
+crsp_beta = bond_betas(crsp_bonds, crsp_market)
+
+crsp_bab = {}
+for t in range(len(crsp_bonds) - 1):
+    b, r_next = crsp_beta.iloc[t], crsp_bonds.iloc[t + 1]
+    b = b[b.notna() & r_next.notna()]
+    if len(b) < 3:
+        continue
+    w_low, w_high = leg_weights(b, "rank")
+    beta_L, beta_H = (w_low * b).sum(), (w_high * b).sum()
+    r_L, r_H = (w_low * r_next[b.index]).sum(), (w_high * r_next[b.index]).sum()
+    crsp_bab[crsp_bonds.index[t + 1]] = r_L / beta_L - r_H / beta_H
+crsp_bab = pd.Series(crsp_bab)
+
+save_table(table6(crsp_bonds, crsp_beta, crsp_bab, crsp_market, "1952-01", FP_END),
+           "bonds_table6_crsp_indexes")
+save_table(table6(crsp_bonds, crsp_beta, crsp_bab, crsp_market, POST_START, CRSP_END),
+           "bonds_table6_crsp_indexes_post_2012")
+
+# both versions side by side on the months they share
+rows = {}
+for label, (start, end) in {f"{first_month[:4]}-2012": (first_month, FP_END), "2012-2024": (POST_START, CRSP_END)}.items():
+    ours, crsp = subsample(fp_bab["bab"], start, end), subsample(crsp_bab, start, end)
+    rows[label] = {
+        "mean, Fed curve": ours.mean() * 100,
+        "t, Fed curve": ours.mean() / ours.std() * np.sqrt(len(ours)),
+        "mean, CRSP indexes": crsp.mean() * 100,
+        "t, CRSP indexes": crsp.mean() / crsp.std() * np.sqrt(len(crsp)),
+        "corr of the two BABs": ours.corr(crsp),
+        "corr of the two bond markets": subsample(market, start, end).corr(subsample(crsp_market, start, end)),
+        "months": len(ours),
+    }
+save_table(pd.DataFrame(rows).T.round(2), "bonds_crsp_vs_fed_curve")
 
 # --- NV style checks (our extension) -----------------------------------------------
 
