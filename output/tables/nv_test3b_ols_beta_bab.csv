@@ -1,4 +1,4 @@
 ,mean,t,sharpe,CAPM alpha,t(CAPM),Carhart alpha,t(Carhart),FF6 alpha,t(FF6),months,corr with BAB
-BAB (FP rank weights),1.03,7.6,1.05,1.06,5.71,0.71,4.31,0.48,2.96,624,1.0
-BAB with 1y daily OLS betas (ours),1.61,7.27,1.01,1.46,5.03,1.13,4.79,0.98,4.07,624,0.636
-BAB with 5y 3-day OLS betas (NV),1.05,7.53,1.04,1.1,5.67,0.72,4.47,0.54,3.3,624,0.947
+BAB (FP rank weights),1.03,7.6,1.05,1.06,7.81,0.71,5.54,0.48,3.96,624,1.0
+BAB with 1y daily OLS betas (ours),1.61,7.27,1.01,1.46,6.72,1.13,5.7,0.98,4.88,624,0.636
+BAB with 5y 3-day OLS betas (NV),1.05,7.53,1.04,1.1,7.86,0.72,5.59,0.54,4.26,624,0.947

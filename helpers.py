@@ -15,7 +15,11 @@ FP_START, FP_END = "1931-01", "2012-03"      # FP's US sample ends March 2012 (b
 NV_START, NV_END = "1968-01", "2019-12"      # Novy-Marx & Velikov (2022) sample
 POST_START, POST_END = "2012-04", "2025-12"  # everything after FP's sample
 
-# Newey-West lags for monthly data: floor(4 * (T/100)^(2/9)) is about 6 for T ~ 1000
+# t-stats are plain OLS by default, like FP and NV in the tables where they don't
+# say otherwise (NV's published t-stats match plain OLS, see nv_tstats_nw_vs_ols in
+# step 5). Where a paper uses Newey-West (NV test 3d and the TED tests) the scripts
+# pass the number of lags in. NW_LAGS is only for the Newey-West robustness check:
+# floor(4 * (T/100)^(2/9)) is about 6 for T ~ 1000 months.
 NW_LAGS = 6
 
 # factor models used for alphas
@@ -79,9 +83,9 @@ def load_deciles(weighting="ew"):
     return rets, betas
 
 
-def regress(y, X, lags=NW_LAGS):
-    """OLS of y on X (plus a constant) with Newey-West standard errors.
-    lags=None gives the plain OLS standard errors instead.
+def regress(y, X, lags=None):
+    """OLS of y on X (plus a constant). Plain OLS standard errors by default,
+    lags=k gives Newey-West standard errors with k lags (k=0 is White's).
     Months where anything is missing are dropped."""
     data = pd.concat([y, X], axis=1).dropna()
     model = sm.OLS(data.iloc[:, 0], sm.add_constant(data.iloc[:, 1:]))
@@ -90,7 +94,7 @@ def regress(y, X, lags=NW_LAGS):
     return model.fit(cov_type="HAC", cov_kwds={"maxlags": lags})
 
 
-def alpha(y, factors, model, lags=NW_LAGS):
+def alpha(y, factors, model, lags=None):
     """Returns (alpha, t-stat) for one factor model."""
     res = regress(y, factors[MODELS[model]], lags)
     return res.params["const"], res.tvalues["const"]
@@ -106,7 +110,7 @@ def summary_stats(r):
 
 
 def regression_table(y, factors, models):
-    """Coefficients with Newey-West t-stats underneath, one column per model.
+    """Coefficients with t-stats underneath, one column per model.
     Alpha is reported in % per month, factor loadings as they are."""
     rows = ["const"] + list(dict.fromkeys(f for m in models for f in MODELS[m]))
     table = {}

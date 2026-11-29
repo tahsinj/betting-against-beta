@@ -10,7 +10,7 @@
 #           the market's FP-beta, and BAB's beta at longer horizons
 #   Test 4  returns net of transaction costs (Abdi-Ranaldo spreads, Gibbs as a check)
 #   Test 5  is BAB spanned by profitability (RMW) and investment (CMA)?
-#   Also    our Newey-West t-stats next to plain OLS ones and NV's published ones
+#   Also    our plain OLS t-stats next to Newey-West ones and NV's published ones
 
 import os
 
@@ -18,9 +18,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from helpers import (BLUE, DATA_DIR, FP_START, GREY, MODELS, NV_END, NV_START, ORANGE, POST_START,
-                     alpha, load_bab, load_factors, plot_style, regress, regression_table,
-                     save_fig, save_table, strategy_table, subsample)
+from helpers import (BLUE, DATA_DIR, FP_START, GREY, MODELS, NV_END, NV_START, NW_LAGS, ORANGE,
+                     POST_START, alpha, load_bab, load_factors, plot_style, regress,
+                     regression_table, save_fig, save_table, strategy_table, subsample)
 
 factors = load_factors()
 names = {"bab": "BAB (FP rank weights)", "bab_equal": "equal weighted terciles",
@@ -265,7 +265,7 @@ rows = {}
 for (v, model), (nv_alpha, nv_t) in nv_published.items():
     y = series[v]["bab"]
     X = pd.DataFrame(index=y.index) if model == "mean" else factors[MODELS[model]]
-    nw, ols = regress(y, X), regress(y, X, lags=None)
+    nw, ols = regress(y, X, lags=NW_LAGS), regress(y, X)
     rows[(names[v], model)] = {"ours": nw.params["const"] * 100, "NV": nv_alpha,
                                "t Newey-West": nw.tvalues["const"], "t plain OLS": ols.tvalues["const"],
                                "t NV": nv_t}

@@ -20,10 +20,10 @@ P3 minus P1                   -0.01                    -0.00                -0.0
 t (P3 minus P1)               -0.29                    -0.26                -0.06
 
 ted_fp_table10d_conditional_beta
-                 alpha (%)             P1             P2           P3  P3 minus P1
-CAPM           0.97 [2.89]  -0.25 [-2.00]  -0.44 [-1.67]  0.05 [0.33]  0.29 [1.89]
-three factors  0.80 [3.20]  -0.21 [-1.70]  -0.29 [-1.46]  0.10 [0.76]  0.31 [1.73]
-four factors   0.57 [2.28]  -0.12 [-1.24]  -0.20 [-1.33]  0.15 [1.43]  0.27 [1.77]
+                 alpha (%)             P1             P2           P3  P3 minus P1 months
+CAPM           0.97 [2.87]  -0.25 [-1.99]  -0.44 [-1.67]  0.05 [0.33]  0.29 [1.89]    314
+three factors  0.80 [3.18]  -0.21 [-1.70]  -0.29 [-1.46]  0.10 [0.76]  0.31 [1.73]    314
+four factors   0.57 [2.27]  -0.12 [-1.24]  -0.20 [-1.33]  0.15 [1.43]  0.27 [1.77]    314
 
 ted_nv_table4a_fp_beta_spread
                           (1)             (2)             (3)             (4)             (5)             (6)
@@ -44,3 +44,137 @@ FP-beta spread                                                         -0.049 [-
 lagged realized spread                                                                  0.186 [7.07]    0.173 [6.14]
 adj. R2 (%)                        2.0             3.4            1.2             1.9           30.3            31.5
 months                             407             407            408             408            407             407
+
+ted_fp_table9_post_2012
+                          (1)             (2)
+intercept        0.020 [2.77]  -0.031 [-0.98]
+lagged TED     -0.036 [-1.57]  -0.057 [-2.52]
+change in TED  -0.040 [-1.87]  -0.066 [-3.65]
+beta spread                      0.093 [1.66]
+lagged BAB                     -0.015 [-0.14]
+market return                  -0.115 [-1.49]
+adj. R2 (%)               3.2             5.6
+months                    118             118
+
+ted_fp_table10a_dispersion_post_2012
+                 standard deviation  mean absolute deviation  interquintile range
+all                            0.32                     0.24                 0.47
+P1                             0.34                     0.26                 0.50
+P2                             0.33                     0.25                 0.48
+P3                             0.31                     0.23                 0.44
+P3 minus P1                   -0.03                    -0.03                -0.06
+t (P3 minus P1)               -1.30                    -1.59                -1.94
+
+ted_fp_table10d_conditional_beta_post_2012
+                 alpha (%)             P1             P2             P3  P3 minus P1 months
+CAPM           1.06 [5.22]  -0.07 [-0.51]  -0.16 [-2.18]  -0.01 [-0.08]  0.06 [0.33]    118
+three factors  1.06 [4.79]  -0.08 [-0.53]  -0.17 [-2.38]    0.00 [0.03]  0.08 [0.46]    118
+four factors   0.85 [5.10]    0.06 [0.92]  -0.03 [-0.41]    0.13 [1.58]  0.06 [0.64]    118
+
+ted_nv_table4a_fp_beta_spread_post_2012
+                          (1)             (2)             (3)             (4)             (5)             (6)
+intercept       0.702 [20.14]   0.702 [18.96]   0.702 [19.99]   0.712 [37.23]   0.708 [38.15]   0.708 [39.16]
+TED vol        -0.029 [-2.93]                  -0.027 [-3.30]                  -0.006 [-1.71]                
+TED                            -0.014 [-0.81]  -0.007 [-0.41]                                    0.009 [0.63]
+log vol ratio                                                  -0.125 [-6.73]  -0.106 [-7.29]  -0.109 [-7.19]
+adj. R2 (%)               4.0             0.3             3.4            71.0            73.1            73.3
+months                    118             118             118             165             118             118
+
+ted_nv_table4b_realized_beta_spread_post_2012
+                                   (1)            (2)             (3)            (4)            (5)             (6)
+intercept                0.860 [13.00]  0.860 [16.69]   0.901 [17.02]  0.901 [17.38]  0.901 [25.78]   0.872 [25.32]
+TED vol                 -0.006 [-0.17]                                                               -0.021 [-1.57]
+TED                                      0.145 [3.06]                                                  0.139 [4.24]
+log vol ratio                                          -0.007 [-0.10]                                -0.039 [-0.48]
+FP-beta spread                                                          0.024 [0.56]                 -0.008 [-0.13]
+lagged realized spread                                                                 0.145 [4.11]    0.109 [3.32]
+adj. R2 (%)                       -0.8           11.2            -0.6           -0.2           12.5            17.7
+months                             118            118             165            165            165             118
+
+ted_bonds_fp_table9
+                        (1)             (2)
+intercept      0.001 [0.82]    0.000 [0.22]
+lagged TED     0.001 [0.80]    0.002 [0.87]
+change in TED  0.003 [1.66]    0.003 [1.62]
+beta spread                    0.000 [0.28]
+lagged BAB                     0.036 [0.44]
+market return                -0.037 [-0.56]
+adj. R2 (%)             0.3            -0.2
+months                  314             314
+
+ted_bonds_fp_table10a_dispersion
+                 standard deviation  mean absolute deviation  interquintile range
+all                            0.81                     0.62                 1.20
+P1                             0.89                     0.68                 1.30
+P2                             0.79                     0.61                 1.18
+P3                             0.76                     0.58                 1.12
+P3 minus P1                   -0.13                    -0.10                -0.18
+t (P3 minus P1)               -2.14                    -2.34                -3.09
+
+ted_bonds_fp_table10d_conditional_beta
+                    alpha (%)           P1             P2             P3    P3 minus P1 months
+bond market only  0.20 [3.60]  0.09 [0.99]  -0.17 [-3.52]  -0.04 [-0.29]  -0.13 [-1.02]    314
+
+ted_bonds_nv_table4a_fp_beta_spread
+                          (1)             (2)             (3)             (4)             (5)             (6)
+intercept       1.806 [24.21]   1.806 [23.80]   1.806 [24.52]   1.806 [20.02]   1.806 [24.64]   1.806 [24.55]
+TED vol        -0.134 [-3.28]                  -0.061 [-1.68]                  -0.133 [-3.46]                
+TED                            -0.143 [-3.30]  -0.096 [-2.37]                                  -0.147 [-3.72]
+log vol ratio                                                  -0.057 [-1.52]  -0.056 [-1.60]  -0.066 [-1.74]
+adj. R2 (%)              19.0            21.5            23.1             3.3            22.1            26.1
+months                    407             407             407             408             407             407
+
+ted_bonds_nv_table4b_realized_beta_spread
+                                   (1)             (2)             (3)            (4)             (5)             (6)
+intercept                1.843 [24.30]   1.843 [23.50]   1.843 [21.63]  1.843 [74.94]  1.843 [103.50]  1.843 [160.04]
+TED vol                 -0.094 [-2.19]                                                                   0.003 [0.35]
+TED                                     -0.083 [-1.91]                                                   0.019 [1.84]
+log vol ratio                                           -0.031 [-0.69]                                   0.016 [1.86]
+FP-beta spread                                                           0.229 [9.07]                    0.108 [7.06]
+lagged realized spread                                                                  0.248 [13.37]    0.174 [9.50]
+adj. R2 (%)                        8.9             6.8             0.7           53.8            63.1            66.8
+months                             407             407             408            408             408             407
+
+ted_bonds_fp_table9_post_2012
+                          (1)             (2)
+intercept      -0.002 [-0.99]  -0.000 [-0.04]
+lagged TED       0.012 [2.18]    0.008 [1.50]
+change in TED    0.019 [3.55]    0.017 [4.00]
+beta spread                    -0.000 [-0.49]
+lagged BAB                       0.132 [1.32]
+market return                    0.147 [1.39]
+adj. R2 (%)               7.1             7.7
+months                    118             118
+
+ted_bonds_fp_table10a_dispersion_post_2012
+                 standard deviation  mean absolute deviation  interquintile range
+all                            1.12                     0.84                 1.43
+P1                             1.20                     0.91                 1.56
+P2                             1.09                     0.82                 1.37
+P3                             1.05                     0.78                 1.36
+P3 minus P1                   -0.15                    -0.13                -0.20
+t (P3 minus P1)               -2.62                    -3.22                -2.77
+
+ted_bonds_fp_table10d_conditional_beta_post_2012
+                    alpha (%)           P1           P2           P3  P3 minus P1 months
+bond market only  0.11 [1.11]  0.20 [1.99]  0.06 [0.26]  0.26 [1.18]  0.06 [0.25]    118
+
+ted_bonds_nv_table4a_fp_beta_spread_post_2012
+                          (1)             (2)             (3)             (4)             (5)             (6)
+intercept       2.194 [38.68]   2.194 [42.68]   2.194 [44.09]   2.096 [51.73]   2.159 [61.57]   2.162 [66.47]
+TED vol        -0.053 [-1.85]                  -0.032 [-3.13]                  -0.029 [-1.42]                
+TED                            -0.088 [-1.95]  -0.080 [-1.75]                                  -0.060 [-1.44]
+log vol ratio                                                  -0.162 [-4.75]  -0.137 [-3.78]  -0.128 [-3.44]
+adj. R2 (%)               4.6            14.2            15.3            39.5            35.7            40.8
+months                    118             118             118             165             118             118
+
+ted_bonds_nv_table4b_realized_beta_spread_post_2012
+                                   (1)             (2)             (3)            (4)             (5)             (6)
+intercept                2.231 [36.14]   2.231 [36.28]   2.112 [36.31]  2.112 [46.32]  2.112 [137.53]  2.135 [113.96]
+TED vol                 -0.038 [-2.62]                                                                   0.010 [1.22]
+TED                                     -0.034 [-0.77]                                                   0.014 [0.78]
+log vol ratio                                           -0.117 [-2.19]                                   0.017 [0.74]
+FP-beta spread                                                           0.170 [4.70]                    0.037 [1.45]
+lagged realized spread                                                                  0.244 [17.46]    0.223 [8.40]
+adj. R2 (%)                        1.3             0.8            14.0           30.3            63.0            53.6
+months                             118             118             165            165             165             118

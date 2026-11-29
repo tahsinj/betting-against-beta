@@ -1,4 +1,4 @@
 ,mean,t,Sharpe,alpha,t(alpha),bond beta,stock market beta,corr with rank BAB,corr with stock BAB,long $,short $,max long $,turnover (%/yr),break-even cost (bp per $ traded),break-even borrowing spread (bp/yr)
-rank weights (FP),0.07,1.09,0.29,0.07,0.88,0.15,-0.03,1.0,-0.01,9.42,0.45,26.16,425.6,10.44,9.91
-equal weights in thirds,0.13,1.52,0.41,0.12,1.21,0.21,-0.03,0.97,-0.02,15.51,0.53,48.75,910.03,8.42,10.23
-shortest vs longest bucket,1.48,2.44,0.66,1.47,2.52,0.62,-0.1,0.37,0.0,127.39,0.34,1924.27,24234.42,3.67,14.01
+rank weights (FP),0.07,1.09,0.29,0.07,1.06,0.15,-0.03,1.0,-0.01,9.42,0.45,26.16,425.6,10.44,9.91
+equal weights in thirds,0.13,1.52,0.41,0.12,1.5,0.21,-0.03,0.97,-0.02,15.51,0.53,48.75,910.03,8.42,10.23
+shortest vs longest bucket,1.48,2.44,0.66,1.47,2.42,0.62,-0.1,0.37,0.0,127.39,0.34,1924.27,24234.42,3.67,14.01
