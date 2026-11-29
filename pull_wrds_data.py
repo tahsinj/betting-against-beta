@@ -88,7 +88,8 @@ def pull_factors(db):
 
 def pull_ted(db):
     # TED spread (3-month LIBOR minus 3-month T-bill), daily, from the Fed's H.15
-    # rates on WRDS. It starts in 1986 and stops in January 2022 when LIBOR ended.
+    # rates on WRDS. It starts in 1986 and stops in January 2022, when the Fed
+    # stopped its LIBOR based series (LIBOR was being phased out).
     ted = db.raw_sql("SELECT date, tedrate AS ted FROM frb.rates_daily WHERE tedrate IS NOT NULL",
                      date_cols=["date"])
     ted.to_parquet(os.path.join(DATA_DIR, "ted_daily.parquet"), index=False)

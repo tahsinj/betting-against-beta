@@ -46,7 +46,8 @@ plus `BOND_START` in step 7 and `TED_START` in step 8.
   build the Treasury maturity buckets in step 7. FP use the CRSP Treasury database,
   which our WRDS subscription doesn't include.
 - The daily TED spread (3-month LIBOR minus 3-month T-bill) from the Fed's H.15 rates
-  on WRDS. It runs from 1986 to January 2022, when LIBOR ended.
+  on WRDS. It runs from 1986 to January 2022, when the Fed stopped its LIBOR based
+  series while LIBOR was being phased out (3-month US dollar LIBOR itself ran until June 2023).
 
 ## 3. Frazzini and Pedersen (2014)
 

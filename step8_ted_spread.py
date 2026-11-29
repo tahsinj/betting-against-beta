@@ -17,8 +17,8 @@
 #
 # TED volatility in a month = std of the daily changes in the TED spread that month
 # (FP's definition, NV use the same one). Our TED data start in January 1986, FP's
-# in December 1984. LIBOR stopped being published so the TED data end in January
-# 2022. After 2012 the TED regressions therefore stop in early 2022, while the ones
+# in December 1984. The TED data end in January 2022, when the Fed stopped its LIBOR
+# based series (LIBOR was being phased out). After 2012 the TED regressions therefore stop in early 2022, while the ones
 # that only use the volatility ratio run to the end of 2025.
 
 import os
