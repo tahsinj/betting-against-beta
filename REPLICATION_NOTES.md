@@ -31,7 +31,7 @@ FP Table 9, and Newey-West with 60 lags for NV test 3d and the TED tests.
 | NV TED test (step 8) | Jan 1986 - Dec 2019 | 408 | Same as NV Table 4. |
 | TED tests after FP (step 8) | Apr 2012 - Jan 2022 | 118 | Our extension. Stops when the TED data end. Regressions that only use the volatility ratio run to Dec 2025 (165 months). |
 | TED tests on Treasury BAB (step 8) | same as the three rows above | | Our extension. |
-| SOFR spread tests, stocks and Treasuries (step 8) | Apr 2018 - Dec 2025 | 92 | Our extension. SOFR starts in April 2018. |
+| SOFR spread tests, stocks and Treasuries (step 8) | May 2018 - Dec 2025 | 92 | Our extension. SOFR starts in April 2018, so regressions that use last month's spread start in May. Regressions that only use the volatility ratio include April 2018 (93 months). |
 
 The dates are set in `helpers.py` (`FP_START`, `FP_END`, `NV_START`, `NV_END`, `POST_START`, `POST_END`),
 plus `BOND_START` in step 7 and `TED_START` in step 8.
