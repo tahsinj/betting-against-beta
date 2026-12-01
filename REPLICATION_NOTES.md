@@ -523,6 +523,52 @@ month, plain OLS t-stats:
   steeper than usual adds 0.05% a month before 2012. Without it the other numbers
   barely change (alpha 0.223, R2 58.3% before 2012).
 
+### Carry and rolldown (`bonds_carry_means`, `bonds_carry_regressions`)
+
+The slope change explains how BAB moves, not its average return. The other candidate
+for the average return is carry and rolldown: if the curve stayed exactly where it is,
+each bond would still earn its coupon (carry) and a price gain from rolling down to a
+shorter maturity (rolldown). We reprice each bucket's bond a month later on the same
+curve, subtract the T-bill rate for the holding month, and weight the buckets by BAB's
+own positions (w_low / beta_L long, w_high / beta_H short). This is known at the end of
+month t-1, so it is a prediction of the month t return. "Carry" is the coupon / 12 minus
+funding, and rolldown is the rest.
+
+| % per month | Jul 1964 - Mar 2012 | Apr 2012 - Dec 2025 | May 2018 - Dec 2025 |
+|---|---|---|---|
+| Realized BAB | 0.182 | 0.074 | -0.001 |
+| Ex ante carry + rolldown | 0.180 | 0.227 | 0.064 |
+| of which carry / rolldown | 0.135 / 0.046 | 0.167 / 0.060 | 0.091 / -0.028 |
+| Same with SOFR instead of T-bill funding | | | 0.013 |
+| Corr of carry + roll with lagged 2s10s level | 0.28 | 0.57 | 0.28 |
+
+- **Before 2012, carry and rolldown account for all of BAB's average return** (0.180 vs
+  0.182). Treasury BAB's "alpha" is what a levered position in short bonds earns if the
+  curve doesn't move: short bonds yield more than the T-bill, and the curve was steep
+  at the short end. Rates didn't move against it on average (forward rates didn't
+  predict rate changes, the usual failure of the expectations hypothesis).
+- **After 2012 the carry was there (0.23) but BAB only earned 0.07**, because the curve
+  moved against it, mostly when short rates rose in 2022.
+
+Regressions of BAB on the bond market, the 2s10s change and the carry (demeaned, so the
+alpha is comparable with `bonds_curve_slope`):
+
+| | Sep 1971 - Mar 2012 | Apr 2012 - Dec 2025 | 2018-2025, T-bill | 2018-2025, SOFR |
+|---|---|---|---|---|
+| Alpha | 0.226 [9.95] | 0.103 [2.56] | -0.013 [-0.26] | -0.013 [-0.26] |
+| Change in 2s10s (bp) | 0.025 [27.72] | 0.050 [17.22] | 0.053 [15.97] | 0.052 [15.84] |
+| Carry + roll t-1 (%) | 0.71 [6.36] | 0.48 [3.77] | 0.24 [1.54] | 0.14 [0.94] |
+| R2 | 61.5% | 66.0% | 76.8% | 76.4% |
+
+- Higher carry does predict higher BAB returns once the slope change is in (about 0.5-0.7
+  of each extra 1% of carry shows up in the return). On its own (spec 1) it isn't
+  significant, because the slope change noise swamps it.
+- Adding the lagged 2s10s level as well (spec 3) leaves carry significant, and the level
+  becomes insignificant (t 0.87 and 0.45): carry is the better version of that control.
+- The alpha doesn't move because carry is demeaned. The means table above is the real
+  test of how much of the premium is carry.
+- SOFR funding gives the same answer as the T-bill (SOFR's sample is only 92 months).
+
 ## 7. Our extension: the TED tests after 2012 and on Treasury BAB (step 8)
 
 Not from either paper. FP only use Treasuries inside their pooled "all assets"
