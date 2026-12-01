@@ -301,15 +301,19 @@ save_table(pd.DataFrame(rows).T.round(2), "bonds_leg_betas")
 # is Treasury BAB just a bet on the curve steepening? It is long short bonds and short
 # long bonds (with more dollars long), so it should gain when the 2s10s slope rises.
 # FP only control for the bond market, so we add the monthly change in the slope
-# (10-year minus 2-year zero yield from the same Fed curve, in basis points). The
-# Fed's 10-year yield starts in August 1971, so the first sample starts there.
+# (10-year minus 2-year zero yield from the same Fed curve, in basis points). We also
+# add last month's slope level (demeaned, so the alpha stays comparable): a steepener
+# earns more just from holding the trade when the curve is already steep (carry).
+# The Fed's 10-year yield starts in August 1971, so the first sample starts there.
 slope = (curve["SVENY10"] - curve["SVENY02"]) * 100
 slope_change = slope.diff().rename("change in 2s10s (bp)")
 rows = {}
 for label, (start, end) in {"1971-2012": ("1971-09", FP_END), "2012-2025": (POST_START, POST_END)}.items():
     y = subsample(fp_bab["bab"], start, end) * 100
+    lagged = subsample(slope.shift(1), start, end)
+    lagged = (lagged - lagged.mean()).rename("lagged 2s10s (bp)")
     market_only = regress(y, market * 100)
-    fit = regress(y, pd.concat([market * 100, slope_change], axis=1))
+    fit = regress(y, pd.concat([market * 100, slope_change, lagged], axis=1))
     rows[label] = {
         "alpha, bond market only": market_only.params["const"],
         "t (bond market only)": market_only.tvalues["const"],
@@ -318,9 +322,11 @@ for label, (start, end) in {"1971-2012": ("1971-09", FP_END), "2012-2025": (POST
         "bond market": fit.params["bond market"], "t(bond market)": fit.tvalues["bond market"],
         "change in 2s10s (bp)": fit.params["change in 2s10s (bp)"],
         "t(change in 2s10s)": fit.tvalues["change in 2s10s (bp)"],
+        "lagged 2s10s (bp)": fit.params["lagged 2s10s (bp)"],
+        "t(lagged 2s10s)": fit.tvalues["lagged 2s10s (bp)"],
         "R2": fit.rsquared, "months": int(fit.nobs),
     }
-save_table(pd.DataFrame(rows).T.round(3), "bonds_curve_slope")
+save_table(pd.DataFrame(rows).T.round(4), "bonds_curve_slope")
 
 # --- figure ---------------------------------------------------------------------------
 
