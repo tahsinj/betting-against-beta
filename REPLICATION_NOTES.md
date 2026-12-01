@@ -327,9 +327,15 @@ return uses the leg's start-of-month weights, and its one-month beta is a Dimson
 ### Differences from NV worth knowing
 
 - **Spread measure.** Our main cost numbers use Abdi and Ranaldo (2017) spreads from
-  daily high/low/close prices. NV's method (Novy-Marx and Velikov 2016) is built on
-  Hasbrouck's Gibbs estimates. With Gibbs estimates our costs line up with NV (table above),
-  so the gap in test 4 is down to the spread measure.
+  daily high/low/close prices, because Hasbrouck's public Gibbs file stops in 2009 and we
+  need costs up to 2025. NV (2022) don't name their spread measure. They only say costs
+  follow Novy-Marx and Velikov (2016, "A taxonomy of anomalies and their trading costs").
+  Section 2 of that paper uses Hasbrouck's (2009) Gibbs effective spreads (their estimates
+  cover 1963-2013) and fills in stocks without an estimate with the nearest stock in size
+  and idiosyncratic volatility rank. We fill missing Gibbs and Abdi-Ranaldo estimates with
+  the median of the stock's NYSE size decile that month instead. With Gibbs estimates our
+  costs line up with NV (table above), so the gap in test 4 is down to the spread measure.
+  NV (2022) don't say how they get costs for 2014-2019.
 - **Net alpha.** NV's net alpha is a "generalized alpha" that also charges trading
   costs on the factors. Ours is a plain regression of net BAB returns on the normal
   (gross) factors. Same conclusion (not significant), but not the same number.
