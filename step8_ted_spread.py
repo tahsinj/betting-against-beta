@@ -8,6 +8,8 @@
 #   NV Table 4 A          predicting the FP-beta spread between BAB's two legs
 #   NV Table 4 B          predicting the realized (one month of daily data) beta
 #                         spread between the two legs
+#   NV Table F1           predicting the dispersion of all stocks' FP-betas (stocks
+#                         with TED only)
 #
 # Each test is run three ways:
 #   1. US stocks on FP's / NV's own sample (the replication)
@@ -161,6 +163,13 @@ def dispersion_of(betas):
     })
 
 
+def dispersion_specs(name):
+    """The six columns of NV Table 4 panel A (and Table F1)."""
+    return {"(1)": [f"{name} vol"], "(2)": [name], "(3)": [f"{name} vol", name],
+            "(4)": ["log vol ratio"], "(5)": [f"{name} vol", "log vol ratio"],
+            "(6)": [name, "log vol ratio"]}
+
+
 def nv_table4(bab, realized, vol_ratio, spread, start, end, lags):
     """NV Table 4. NV scale the predictors to mean 0 and std 1 over the sample, so
     a slope is the effect of a one standard deviation change."""
@@ -172,15 +181,28 @@ def nv_table4(bab, realized, vol_ratio, spread, start, end, lags):
     X = subsample(X, start, end)
     X = (X - X.mean()) / X.std()
 
-    panel_a = coef_table(subsample(fp_spread, start, end), X,
-                         {"(1)": [f"{name} vol"], "(2)": [name], "(3)": [f"{name} vol", name],
-                          "(4)": ["log vol ratio"], "(5)": [f"{name} vol", "log vol ratio"],
-                          "(6)": [name, "log vol ratio"]}, lags)
+    panel_a = coef_table(subsample(fp_spread, start, end), X, dispersion_specs(name), lags)
     panel_b = coef_table(subsample(realized, start, end), X,
                          {"(1)": [f"{name} vol"], "(2)": [name], "(3)": ["log vol ratio"],
                           "(4)": ["FP-beta spread"], "(5)": ["lagged realized spread"],
                           "(6)": [f"{name} vol", name, "log vol ratio", "FP-beta spread", "lagged realized spread"]},
                          lags)
+    return panel_a, panel_b
+
+
+def nv_table_f1(dispersion, vol_ratio, spread, start, end, lags):
+    """NV Appendix F Table F1: the same regressions as Table 4 panel A, but on the
+    dispersion of all stocks' FP-betas (FP's Table 10A measure) instead of the leg
+    spread. Panel A uses the standard deviation, panel B the mean absolute deviation."""
+    name, level, vol = spread
+    X = pd.DataFrame({f"{name} vol": vol.shift(1), name: level.shift(1),
+                      "log vol ratio": vol_ratio.shift(1)})
+    X = subsample(X, start, end)
+    X = (X - X.mean()) / X.std()
+    panel_a = coef_table(subsample(dispersion["standard deviation"], start, end), X,
+                         dispersion_specs(name), lags)
+    panel_b = coef_table(subsample(dispersion["mean absolute deviation"], start, end), X,
+                         dispersion_specs(name), lags)
     return panel_a, panel_b
 
 
@@ -246,6 +268,13 @@ stock_controls = {"CAPM": factors[[]], "three factors": factors[["smb", "hml"]],
 for prefix, samples, spread in [("ted_", TED_SAMPLES, TED), ("sofr_", SOFR_SAMPLES, SOFR)]:
     run_all(prefix, samples, spread, bab, factors["mktrf"], stock_dispersion, stock_controls,
             realized, vol_ratio)
+
+# NV Table F1 (stocks, TED). Checks FP's Table 10A result with regressions instead of
+# the three TED volatility groups.
+for suffix, (_, _, nv_start, nv_end, lags) in TED_SAMPLES.items():
+    panel_a, panel_b = nv_table_f1(stock_dispersion, vol_ratio, TED, nv_start, nv_end, lags)
+    save_table(panel_a, f"ted_nv_tablef1a_beta_std{suffix}")
+    save_table(panel_b, f"ted_nv_tablef1b_beta_mad{suffix}")
 
 # --- Treasuries (step 7) ----------------------------------------------------------------
 

@@ -17,6 +17,7 @@
 #
 # As a check we also run FP's Table 6 on CRSP's monthly Treasury indexes (real bonds at
 # fixed maturities of 1 to 30 years), which our WRDS subscription does include.
+# Last, we check how much of Treasury BAB is a bet on the 2s10s curve steepening.
 #
 # Outputs: bonds_* tables and fig7_treasury_bab, plus data/treasury_*.parquet for
 # the TED spread tests in step 8
@@ -296,6 +297,30 @@ for label, (start, end) in {f"{first_month[:4]}-2012": (first_month, FP_END), "2
         "BAB realized beta": regress(s["bab"], market).params["bond market"],
     }
 save_table(pd.DataFrame(rows).T.round(2), "bonds_leg_betas")
+
+# is Treasury BAB just a bet on the curve steepening? It is long short bonds and short
+# long bonds (with more dollars long), so it should gain when the 2s10s slope rises.
+# FP only control for the bond market, so we add the monthly change in the slope
+# (10-year minus 2-year zero yield from the same Fed curve, in basis points). The
+# Fed's 10-year yield starts in August 1971, so the first sample starts there.
+slope = (curve["SVENY10"] - curve["SVENY02"]) * 100
+slope_change = slope.diff().rename("change in 2s10s (bp)")
+rows = {}
+for label, (start, end) in {"1971-2012": ("1971-09", FP_END), "2012-2025": (POST_START, POST_END)}.items():
+    y = subsample(fp_bab["bab"], start, end) * 100
+    market_only = regress(y, market * 100)
+    fit = regress(y, pd.concat([market * 100, slope_change], axis=1))
+    rows[label] = {
+        "alpha, bond market only": market_only.params["const"],
+        "t (bond market only)": market_only.tvalues["const"],
+        "R2 (bond market only)": market_only.rsquared,
+        "alpha": fit.params["const"], "t(alpha)": fit.tvalues["const"],
+        "bond market": fit.params["bond market"], "t(bond market)": fit.tvalues["bond market"],
+        "change in 2s10s (bp)": fit.params["change in 2s10s (bp)"],
+        "t(change in 2s10s)": fit.tvalues["change in 2s10s (bp)"],
+        "R2": fit.rsquared, "months": int(fit.nobs),
+    }
+save_table(pd.DataFrame(rows).T.round(3), "bonds_curve_slope")
 
 # --- figure ---------------------------------------------------------------------------
 
