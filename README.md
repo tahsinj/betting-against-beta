@@ -52,9 +52,9 @@ Run the steps in order. Each one reads the output of the previous steps from `da
 |---|---|---|
 | `step1_betas.py` | FP betas (1y vol, 5y 3-day correlation, shrinkage) and the other estimators NV use (OLS on daily and 3-day returns, 5-year 3-day OLS, Dimson) at every month end | `data/betas.parquet` |
 | `step2_spreads.py` | Abdi-Ranaldo (2017) monthly spread estimates from daily high/low/close, plus Hasbrouck's Gibbs costs | `data/spreads.parquet`, `data/gibbs_costs.parquet` |
-| `step3_portfolios.py` | BAB factor and variants, beta deciles (equal and value weighted), small-stock exposure, turnover and trading costs | `data/bab_series.parquet`, `data/deciles.parquet`, `data/bab_holdings.parquet`, `data/bab_weights.parquet` |
+| `step3_portfolios.py` | BAB factor and variants, beta deciles (equal and value weighted), small-stock exposure, turnover and trading costs, daily returns of BAB's two legs | `data/bab_series.parquet`, `data/deciles.parquet`, `data/bab_holdings.parquet`, `data/bab_weights.parquet`, `data/bab_legs_daily.parquet` |
 | `step4_replication.py` | FP tables for 1931 to March 2012 and comparison with AQR's BAB | tables 1-3, figures 1-2 |
-| `step5_novy_marx_velikov.py` | NV tests on their sample (1968-2019) | `nv_test*` tables, figures 3, 4, 6 |
+| `step5_novy_marx_velikov.py` | NV tests on their sample (1968-2019), including the directly hedged BAB | `nv_test*` tables, figures 3, 4, 6, 8, `data/directly_hedged_bab.parquet` |
 | `step6_post_publication.py` | Before vs after FP's sample (April 2012 to 2025) | `post_*` tables, figure 5 |
 | `step7_treasury_bab.py` | BAB in US Treasuries (FP Table 6) and NV style checks on it, before and after 2012, plus a check on CRSP's Treasury indexes | `bonds_*` tables, figure 7, `data/treasury_*.parquet` |
 | `step8_ted_spread.py` | TED spread tests: FP Tables 9 and 10, NV Table 4, on stocks and Treasury BAB, before and after 2012, and again with a SOFR spread for 2018-2025 | `ted_*`, `ted_bonds_*`, `sofr_*` tables |

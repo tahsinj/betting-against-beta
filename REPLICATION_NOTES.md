@@ -207,6 +207,7 @@ the bias in FP-betas rather than funding constraints.
 | Our test | NV section / table | What it checks | Output |
 |---|---|---|---|
 | Test 1 | Sec 2.1, Fig 2, Table C.8 | FP's rank weighting vs simple sorts: equal and value weighted bottom/top thirds by beta, and NV's rank x market cap weights | `nv_test1_weighting` |
+| Test 1b | Sec 2.2, Fig 3, Table C.9 | Directly hedged BAB: the dollar-neutral low minus high beta strategy hedged by buying the equal or value weighted market with borrowed money, instead of FP's leverage | `nv_test1b_directly_hedged`, `nv_test1b_spanning`, `fig8_directly_hedged_bab` |
 | Test 2 | Sec 3, Table 1, footnote 13 | How many BAB dollars go into nano caps (smallest stocks making up 1% of market cap) and into each NYSE size decile | `nv_test2_small_stock_exposure`, `nv_test2b_holdings_by_size_decile`, `fig3_nano_caps` |
 | Test 3a | Sec 4 (and FP's ex ante vs realized beta) | Ex ante vs realized betas of BAB's two legs | `nv_test3a_leg_betas` |
 | Test 3b | Appendix D, Fig D.12 | BAB built from plain OLS betas instead of FP betas. Both NV's version (5-year OLS on 3-day returns) and ours (1-year daily OLS, harsher) | `nv_test3b_ols_beta_bab`, `nv_test3b2_bab_vs_ols_bab` |
@@ -260,6 +261,35 @@ NV column is backed out from their full sample and 2010-2019 numbers:
 | BAB | 0.45 | 0.68 | about 0.68 |
 | BAB without smallest NYSE decile | 0.18 | 0.24 | about 0.25 |
 | rank x cap BAB | 0.07 | 0.08 | about 0.09 |
+
+Test 1b, directly hedged BAB (NV Sec 2.2, Fig 3, Table C.9). We keep BAB's dollar-neutral
+low minus high beta strategy (r_L - r_H) and hedge it by buying the market with borrowed
+money. The amount is minus the strategy's market beta over the past 12 months of daily
+returns, a Dimson beta with two lags, as in NV footnote 12 and Table C.9. The daily leg
+returns come from step 3. The EW market is all CRSP common stocks, the VW market is
+the Fama-French market factor.
+
+| | NV | Ours |
+|---|---|---|
+| Hedged with EW market: mean | 0.99 [8.99] | 0.97 [8.92] |
+| Hedged with EW market: volatility / Sharpe | 9.5 / 1.25 | 9.45 / 1.24 |
+| Hedged with EW market: correlation with BAB | 90.2% | 90% |
+| Hedged with EW market: FF5 / FF6 alpha | 0.71 [6.51] / 0.62 [5.75] | 0.69 [6.40] / 0.60 [5.60] |
+| Hedged with VW market: mean | 0.80 [5.85] | 0.78 [5.73] |
+| Hedged with VW market: Sharpe | 0.81 | 0.79 |
+| Hedged with VW market: correlation with BAB | 71.6% | 71% |
+| Hedged with VW market: FF5 / FF6 alpha | 0.57 [4.95] / 0.40 [3.66] | 0.55 [4.82] / 0.37 [3.45] |
+| EW version on BAB: alpha, loading, R2 | 0.23 [4.56], 0.73, 81.3% | 0.23 [4.54], 0.73, 80.8% |
+| VW version on BAB: alpha, loading, R2 | 0.05 [0.48], 0.72, 51.2% | 0.04 [0.45], 0.72, 50.4% |
+| BAB on EW version: alpha, loading | -0.06 [-0.93], 1.12 | -0.06 [-0.89], 1.11 |
+| BAB on VW version: alpha, loading | 0.48 [4.87], 0.71 | 0.48 [4.89], 0.70 |
+
+This replicates almost exactly. NV's point: hedging with the EW market gives back BAB
+(90% correlation, and BAB has no alpha over it), so FP's leverage is really an equal
+weighted market hedge in disguise, because the stocks BAB levers up are rank weighted,
+which is close to equal weighted. Hedging with the VW market, which is what FP's theory
+implies, drops the Sharpe ratio from 1.05 to 0.79, and BAB keeps an alpha of 0.48 [4.89]
+over that version. The hedge is about $0.80 of the market per $1 long and $1 short.
 
 Test 3b, NV's version (BAB built from 5-year OLS betas on 3-day returns, Appendix D):
 
@@ -359,8 +389,6 @@ return uses the leg's start-of-month weights, and its one-month beta is a Dimson
 
 ### Not implemented
 
-- Directly hedged BAB (Sec 2.2, Fig 3, Table C.9): hedging with the equal or value
-  weighted market instead of leverage.
 - Simple beta arbitrage (Table 5 specs 4-6, Fig 9, Table C.7 specs 6-10).
 - Hedging bias regressions on the market, the BAB legs and the 25 size/value portfolios (Table 3).
 - Volatility and correlation facts (Fig 7), the Vasicek and Welch beta estimators
@@ -375,8 +403,8 @@ return uses the leg's start-of-month weights, and its one-month beta is a Dimson
 ## 5. Our extension: after FP's sample (step 6)
 
 Not from either paper. We split 1968 - Mar 2012 and Apr 2012 - Dec 2025 and compare
-BAB, BAB net of costs, value weighted thirds, rank x cap BAB (gross and net) and AQR's
-BAB (`post_table1_before_after`, `post_table2_change_in_mean`, `fig5_post_publication`,
+BAB, BAB net of costs, value weighted thirds, rank x cap BAB (gross and net), NV's
+directly hedged BAB (from step 5) and AQR's BAB (`post_table1_before_after`, `post_table2_change_in_mean`, `fig5_post_publication`,
 decile tables `post_table3_deciles_ew_2012_2025` and `_vw_`).
 
 | Apr 2012 - Dec 2025 | Mean | FF6 alpha |
@@ -385,12 +413,22 @@ decile tables `post_table3_deciles_ew_2012_2025` and `_vw_`).
 | BAB net of costs | 0.48 [2.28] | 0.39 [1.97] |
 | Value weighted thirds | -0.04 [-0.11] | -0.22 [-0.83] |
 | rank x cap BAB | -0.02 [-0.05] | -0.23 [-0.95] |
+| Directly hedged, EW market | 0.71 [3.42] | 0.52 [2.57] |
+| Directly hedged, VW market | 1.13 [4.37] | 0.75 [3.59] |
 | AQR BAB | 0.52 [2.74] | 0.37 [2.07] |
 
 The equal weighted version kept working after 2012, but the versions an investor
 could realistically trade at size (value weighted, rank x cap) earned nothing. The
 drop in the mean after 2012 is not statistically significant for any version
 (`post_table2_change_in_mean`), partly because 165 months is a short sample.
+
+The directly hedged BAB flips after 2012: the VW version, the weaker one before 2012
+(0.67 [4.37] for 1968 - Mar 2012), is the strongest after. The two versions differ
+only in which market they buy (about $0.8 of it), and after 2012 the VW market beat the
+EW market by 0.38% a month (t = 1.68), after lagging it by 0.24% a month before. So
+most of the gap (about 0.3 of the 0.42% a month) comes from large stocks beating small
+ones after 2012, not from a stronger low beta effect. It still has a significant FF6
+alpha, which is worth a sentence in the report but shouldn't be oversold.
 
 ## 6. Our extension: NV style checks on Treasury BAB (step 7)
 
