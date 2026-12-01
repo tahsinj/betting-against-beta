@@ -17,7 +17,8 @@
 #
 # As a check we also run FP's Table 6 on CRSP's monthly Treasury indexes (real bonds at
 # fixed maturities of 1 to 30 years), which our WRDS subscription does include.
-# Last, we check how much of Treasury BAB is a bet on the 2s10s curve steepening.
+# Last, we check how much of Treasury BAB is a bet on the 2s10s curve steepening, and
+# how much of its average return is carry and rolldown.
 #
 # Outputs: bonds_* tables and fig7_treasury_bab, plus data/treasury_*.parquet for
 # the TED spread tests in step 8
@@ -69,12 +70,17 @@ def discount(n, c):
     return np.exp(-n * zero_yield(n, c))
 
 
+def par_coupon(n, c):
+    """Annual coupon (paid semi-annually) that prices an n-year bond at par on curve c."""
+    d = discount(np.arange(n, 0, -0.5), c)
+    return 2 * (1 - d[0]) / d.sum()
+
+
 def par_bond_return(n, c0, c1, dt=1 / 12):
     """Return on a bond with n years to maturity that pays a semi-annual coupon set
     so that it is priced at par on curve c0, repriced dt years later on curve c1."""
     times = np.arange(n, 0, -0.5)          # coupon dates in years, maturity first
-    d0 = discount(times, c0)
-    coupon = 2 * (1 - d0[0]) / d0.sum()
+    coupon = par_coupon(n, c0)
     d1 = discount(times - dt, c1)
     return coupon / 2 * d1.sum() + d1[0] - 1
 
@@ -327,6 +333,75 @@ for label, (start, end) in {"1971-2012": ("1971-09", FP_END), "2012-2025": (POST
         "R2": fit.rsquared, "months": int(fit.nobs),
     }
 save_table(pd.DataFrame(rows).T.round(4), "bonds_curve_slope")
+
+# The slope change explains how BAB moves, not its average return. The other candidate
+# is carry and rolldown: if the curve didn't move at all, each bond would still earn
+# its coupon (carry) plus a price gain from rolling down to a shorter maturity on an
+# upward sloping curve (rolldown). We get both at once by repricing each bucket's bond
+# a month later on the same curve. Funding is the T-bill rate for the holding month,
+# which is known when the month starts. BAB's carry is that times BAB's own positions
+# (w_low / beta_L long, w_high / beta_H short), so it is known at the end of month
+# t-1 and we use it to predict the BAB return in month t.
+rates = pd.read_parquet(os.path.join(DATA_DIR, "sofr_daily.parquet")).set_index("date")
+sofr = rates["sofr"].groupby(rates.index.to_period("M")).last() / 100   # month end, annual
+
+total, coupon = {}, {}   # holding month -> one value per bucket
+for name, n in BUCKETS.items():
+    available = curve[f"SVENY{int(np.ceil(n)):02d}"].notna()
+    total[name] = {m + 1: par_bond_return(n, curve.loc[m], curve.loc[m]) for m in curve.index[available]}
+    coupon[name] = {m + 1: par_coupon(n, curve.loc[m]) / 12 for m in curve.index[available]}
+total, coupon = pd.DataFrame(total), pd.DataFrame(coupon)
+
+rows = {}
+for month, (w_low, w_high) in rank_weights.items():
+    pos = w_low / fp_bab.loc[month, "beta_L"] - w_high / fp_bab.loc[month, "beta_H"]
+    borrowed = pos.sum()   # BAB is long more dollars than it is short
+    rows[month] = {
+        "carry + roll": (pos * total.loc[month, pos.index]).sum() - borrowed * rf[month],
+        "carry": (pos * coupon.loc[month, pos.index]).sum() - borrowed * rf[month],
+        "carry + roll (SOFR funding)": (pos * total.loc[month, pos.index]).sum()
+                                       - borrowed * sofr.get(month - 1, np.nan) / 12,
+    }
+carry = pd.DataFrame(rows).T * 100   # % per month
+carry.index = pd.PeriodIndex(carry.index, freq="M")
+carry["rolldown"] = carry["carry + roll"] - carry["carry"]
+
+# 1) compare the means: how much of BAB's average return was known in advance?
+samples = {f"{first_month[:4]}-2012": (first_month, FP_END), "2012-2025": (POST_START, POST_END),
+           "2018-2025": ("2018-05", POST_END)}
+rows = {}
+for label, (start, end) in samples.items():
+    c = subsample(carry, start, end)
+    rows[label] = {"realized BAB": subsample(fp_bab["bab"], start, end).mean() * 100,
+                   "ex ante carry + roll": c["carry + roll"].mean(),
+                   "  of which carry": c["carry"].mean(), "  of which rolldown": c["rolldown"].mean(),
+                   "corr with lagged 2s10s level": c["carry + roll"].corr(slope.shift(1)),
+                   "months": len(c)}
+rows["2018-2025"]["ex ante carry + roll, SOFR funding"] = subsample(carry, "2018-05", POST_END)["carry + roll (SOFR funding)"].mean()
+save_table(pd.DataFrame(rows).T.round(3), "bonds_carry_means")
+
+# 2) does carry predict BAB once the bond market and the slope change are in?
+# Carry and the lagged slope are demeaned so the alpha stays comparable.
+regs = {}
+for label, (start, end), carry_col in [("1971-2012", ("1971-09", FP_END), "carry + roll"),
+                                       ("2012-2025", (POST_START, POST_END), "carry + roll"),
+                                       ("2018-2025, T-bill", ("2018-05", POST_END), "carry + roll"),
+                                       ("2018-2025, SOFR", ("2018-05", POST_END), "carry + roll (SOFR funding)")]:
+    X = pd.DataFrame({"bond market": market * 100, "change in 2s10s (bp)": slope_change,
+                      "carry + roll t-1 (%)": carry[carry_col], "lagged 2s10s (bp)": slope.shift(1)})
+    X = subsample(X, start, end).dropna()
+    X[["carry + roll t-1 (%)", "lagged 2s10s (bp)"]] -= X[["carry + roll t-1 (%)", "lagged 2s10s (bp)"]].mean()
+    y = subsample(fp_bab["bab"], start, end) * 100
+    for spec, cols in {"(1)": ["bond market", "carry + roll t-1 (%)"],
+                       "(2)": ["bond market", "change in 2s10s (bp)", "carry + roll t-1 (%)"],
+                       "(3)": ["bond market", "change in 2s10s (bp)", "carry + roll t-1 (%)", "lagged 2s10s (bp)"]}.items():
+        fit = regress(y, X[cols])
+        col = {k: f"{fit.params[k]:.4f} [{fit.tvalues[k]:.2f}]" for k in fit.params.index}
+        col["R2 (%)"] = f"{fit.rsquared * 100:.1f}"
+        col["months"] = str(int(fit.nobs))
+        regs[f"{label} {spec}"] = col
+order = ["const", "bond market", "change in 2s10s (bp)", "carry + roll t-1 (%)", "lagged 2s10s (bp)", "R2 (%)", "months"]
+save_table(pd.DataFrame(regs).reindex(order).rename(index={"const": "alpha (%)"}).fillna(""), "bonds_carry_regressions")
 
 # --- figure ---------------------------------------------------------------------------
 
