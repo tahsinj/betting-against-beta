@@ -187,6 +187,22 @@ months. Table 10D goes the same way as FP but is weaker and not significant at 5
 are relevant for NV's argument (section 4 below), which says this evidence comes from
 the bias in FP-betas rather than funding constraints.
 
+NV's Appendix F Table F1 checks the same thing with regressions instead of the three
+TED volatility groups: the cross-sectional std (and mean absolute deviation) of all
+stocks' FP-betas on lagged TED volatility, the TED level and the volatility ratio
+(`ted_nv_tablef1a_beta_std`, `ted_nv_tablef1b_beta_mad`, 1986-2019, NW 60 lags). They
+don't find a significant effect of TED volatility either, and our numbers match theirs:
+
+| Table F1 panel A (std of FP-betas) | NV (2022) | Ours |
+|---|---|---|
+| (1) TED vol, adj. R2 | -0.01 [-1.29], 1.5% | -0.012 [-1.90], 2.4% |
+| (2) TED level, adj. R2 | -0.02 [-4.19], 9.7% | -0.022 [-4.15], 9.5% |
+| (4) vol ratio, adj. R2 | -0.05 [-4.22], 57.7% | -0.053 [-4.57], 55.0% |
+| (5) TED vol, controlling for vol ratio | 0.00 [0.38] | 0.005 [0.94] |
+
+So the Table 10A failure isn't just us. Once the volatility ratio is in, neither TED
+measure explains anything.
+
 ### Not implemented
 
 - International equities (FP Table 4, 20 countries) and the other asset classes:
@@ -220,6 +236,7 @@ the bias in FP-betas rather than funding constraints.
 | Test 5 | Sec 2.1, Tables C.7 and C.8 | Is BAB explained by profitability (RMW) and investment (CMA)? FF3 / FF5 / FF6 regressions | `nv_test5_bab_ff6`, `nv_test5b_value_bab_ff6`, `nv_test5c_net_bab_ff6` |
 | t-stats | Tables C.7 and C.8 | Our plain OLS t-stats next to Newey-West ones and NV's | `nv_tstats_nw_vs_ols` |
 | TED test | Sec 4.4, Table 4 | Does TED volatility predict the FP-beta spread between BAB's legs (Panel A), and the legs' realized beta spread (Panel B)? | `step8_ted_spread.py`, `ted_nv_table4a_fp_beta_spread`, `ted_nv_table4b_realized_beta_spread` |
+| TED test F1 | Appendix F, Table F1 | Same as Panel A but on the std / mean absolute deviation of all stocks' FP-betas (see section 3, FP Tables 9 and 10) | `ted_nv_tablef1a_beta_std`, `ted_nv_tablef1b_beta_mad` |
 
 ### NV numbers vs ours (1968-2019)
 
@@ -393,8 +410,6 @@ return uses the leg's start-of-month weights, and its one-month beta is a Dimson
 - Hedging bias regressions on the market, the BAB legs and the 25 size/value portfolios (Table 3).
 - Volatility and correlation facts (Fig 7), the Vasicek and Welch beta estimators
   (Fig 5), and the beta bias figure and appendix (Fig 6, Appendix E).
-- The Appendix F versions of Table 4 (standard deviation and mean absolute deviation of
-  FP-betas instead of the leg spread).
 - Generalized alpha (Novy-Marx and Velikov 2016, Table C.10). It needs the trading cost
   of each Fama-French factor, which means rebuilding the factors from Compustat.
 - Turnover by size decile (Table 2). We only report total turnover.
@@ -458,6 +473,31 @@ that do (`bonds_nv_checks_fp_sample`, `bonds_nv_checks_post_2012`, `bonds_leg_be
   average return falls to 0.07 and isn't significant, and the hedge gets worse (beta 0.15).
 - The "shortest vs longest bucket" version in the tables is a stress case. After 2012 it
   needs over 100x leverage, so its returns there mean nothing.
+
+### Is Treasury BAB a curve steepener? (`bonds_curve_slope`)
+
+BAB is long short bonds and short long bonds, with more dollars long, so it should gain
+when the yield curve steepens. FP only control for the bond market. We add the monthly
+change in the 2s10s slope (10-year minus 2-year zero yield from the Fed curve, in basis
+points). The Fed's 10-year yield starts in August 1971, so this starts in September 1971.
+BAB in % per month, plain OLS t-stats:
+
+| | Sep 1971 - Mar 2012 | Apr 2012 - Dec 2025 |
+|---|---|---|
+| Alpha, bond market only | 0.197 [5.40] | 0.071 [1.06] |
+| R2, bond market only | 0.0% | 2.7% |
+| Alpha, with 2s10s | 0.223 [9.45] | 0.100 [2.41] |
+| Bond market | -0.177 [-9.28] | 0.403 [8.66] |
+| Change in 2s10s (bp) | 0.024 [25.99] | 0.046 [16.23] |
+| R2 | 58.3% | 63.0% |
+
+- **Most of BAB's risk is a steepener bet.** A 100 bp steepening adds about 2.4% to BAB
+  that month (4.6% after 2012, when the leverage is higher), and R2 goes from 0% to 58%.
+- **But the slope doesn't explain the return.** The curve didn't steepen on average, so
+  the alpha stays (and its t-stat goes up, since a lot of the noise is gone).
+- We first also added the lagged level of the slope (a carry control). It was
+  significant (t about 2.4) but added under half a point of R2 and didn't change
+  anything else, so we left it out.
 
 ## 7. Our extension: the TED tests after 2012 and on Treasury BAB (step 8)
 
@@ -565,8 +605,9 @@ T-bill, from 1997) would be closer to TED if the group wants another try.
   and why (data access, scope).
 - Treasuries: are we happy with par bonds off the Fed curve as a stand-in for CRSP's
   bucket portfolios, the no-shrinkage choice, and 15 years for the last bucket?
-- FP Table 10A (beta compression) does not replicate in our data. Worth a paragraph in
-  the report, since it supports NV's argument.
+- FP Table 10A (beta compression) does not replicate in our data, and it doesn't in NV's
+  Table F1 either (section 3). Worth a paragraph in the report, since it supports NV's
+  argument.
 - Section 7: in bonds the betas do compress, but Treasury BAB returns don't act the way
   FP predict. Is the yield curve explanation convincing, and do we want it in the report
   or the talk?
