@@ -15,8 +15,10 @@
 #   data/deciles.parquet     one row per (decile, month), equal and value weighted
 #   data/bab_holdings.parquet  BAB long/short dollars by NYSE size decile each month
 #   data/bab_weights.parquet   stock weights in BAB's low and high beta legs each month
-#                              (step 8 uses them to get daily leg returns)
+#   data/bab_legs_daily.parquet  daily returns of BAB's two legs and of the equal
+#                              weighted market (steps 5 and 8 use them)
 
+import glob
 import os
 
 import numpy as np
@@ -190,7 +192,31 @@ for out, name in [(rows, "bab_series"), (decile_rows, "deciles"), (holding_rows,
     out["month"] = out["month"].astype(str)
     out.to_parquet(os.path.join(DATA_DIR, name + ".parquet"), index=False)
 
-pd.concat(weight_frames).to_parquet(os.path.join(DATA_DIR, "bab_weights.parquet"), index=False)
+weights = pd.concat(weight_frames)
+weights.to_parquet(os.path.join(DATA_DIR, "bab_weights.parquet"), index=False)
+
+# --- daily returns of BAB's two legs ------------------------------------------------
+
+# Each leg keeps this month's weights every day of the month. Step 5 uses the daily
+# legs for the directly hedged BAB (NV Section 2.2), step 8 for the realized beta of
+# each leg in a month. We also save the equal weighted market (all stocks).
+weights["month"] = pd.PeriodIndex(weights["month"], freq="M")
+leg_daily = []
+for f in sorted(glob.glob(os.path.join(DATA_DIR, "crsp_daily", "*.parquet"))):
+    d = pd.read_parquet(f, columns=["permno", "date", "ret"]).dropna()
+    ew_market = d.groupby("date")["ret"].mean()
+    d["month"] = d["date"].dt.to_period("M")
+    d = d.merge(weights, on=["permno", "month"])
+    if d.empty:   # years before the first BAB portfolio
+        continue
+    d["low"] = d["w_low"] * d["ret"]
+    d["high"] = d["w_high"] * d["ret"]
+    day = d.groupby("date")[["low", "high", "w_low", "w_high"]].sum()
+    # stocks without a return that day drop out, so rescale by the weight that is left
+    leg_daily.append(pd.DataFrame({"low": day["low"] / day["w_low"],
+                                   "high": day["high"] / day["w_high"],
+                                   "ew_market": ew_market}).dropna())
+pd.concat(leg_daily).reset_index().to_parquet(os.path.join(DATA_DIR, "bab_legs_daily.parquet"), index=False)
 
 bab_series = pd.DataFrame(rows)
 print("\naverage by variant:")

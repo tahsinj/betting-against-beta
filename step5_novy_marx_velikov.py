@@ -4,6 +4,7 @@
 # be compared with theirs.
 #
 #   Test 1  rank weights vs equal / value weighted tercile sorts
+#   Test 1b hedging with leverage (BAB) vs hedging directly with the market
 #   Test 2  how many BAB dollars sit in nano caps and in each NYSE size decile
 #   Test 3  FP betas: OLS betas instead (our version and NV's), forecast accuracy,
 #           beta spreads from sorting on different estimators (NV Fig. 5), bias in
@@ -19,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from helpers import (BLUE, DATA_DIR, FP_START, GREY, MODELS, NV_END, NV_START, NW_LAGS, ORANGE,
-                     POST_START, alpha, load_bab, load_factors, plot_style, regress,
+                     POST_END, POST_START, alpha, load_bab, load_factors, plot_style, regress,
                      regression_table, save_fig, save_table, strategy_table, subsample)
 
 factors = load_factors()
@@ -37,6 +38,71 @@ test1 = strategy_table({names[v]: series[v]["bab"] for v in weighting}, factors,
                        models=("CAPM", "FF3", "FF5", "FF6"))
 test1["corr with BAB"] = [series[v]["bab"].corr(series["bab"]["bab"]) for v in weighting]
 save_table(test1.round(2), "nv_test1_weighting")
+
+# --- Test 1b: hedging with leverage vs hedging directly (NV Section 2.2) -------------
+
+# NV split BAB into r_L - r_H plus a long position in BAB's own rank weighted stocks
+# that cancels the short market tilt of r_L - r_H. Their "directly hedged BAB" keeps
+# r_L - r_H but hedges it by buying the market with borrowed money instead, in
+# proportion to the strategy's market beta over the past year of daily returns. That
+# beta is a Dimson beta: today's market return plus two lags (NV footnote 12 and
+# Table C.9). They do it once with the equal weighted and once with the value
+# weighted market.
+legs = pd.read_parquet(os.path.join(DATA_DIR, "bab_legs_daily.parquet")).set_index("date")
+ff_daily = pd.read_parquet(os.path.join(DATA_DIR, "ff_daily.parquet")).set_index("date").sort_index()
+daily = pd.DataFrame({"low minus high": legs["low"] - legs["high"],
+                      "EW": legs["ew_market"] - ff_daily["rf"], "VW": ff_daily["mktrf"]}).dropna()
+for mkt in ["EW", "VW"]:
+    daily[mkt + " lag 1"] = daily[mkt].shift(1)
+    daily[mkt + " lag 2"] = daily[mkt].shift(2)
+daily["month"] = daily.index.to_period("M")
+
+# monthly market excess returns to hedge with
+crsp_m = pd.read_parquet(os.path.join(DATA_DIR, "crsp_monthly.parquet"), columns=["permno", "date", "ret"])
+crsp_m["month"] = crsp_m["date"].dt.to_period("M")
+ew_market = crsp_m.drop_duplicates(["permno", "month"]).groupby("month")["ret"].mean()
+markets = {"EW": ew_market - factors["rf"], "VW": factors["mktrf"]}
+
+bab_all = load_bab("bab")
+rows = []
+for month in subsample(bab_all, NV_START, POST_END).index:
+    past = daily[(daily["month"] >= month - 12) & (daily["month"] < month)].dropna()
+    row = {"month": month, "low minus high": bab_all.loc[month, "r_L"] - bab_all.loc[month, "r_H"]}
+    for mkt in ["EW", "VW"]:
+        cols = [mkt, mkt + " lag 1", mkt + " lag 2"]
+        hedge = -regress(past["low minus high"], past[cols]).params[cols].sum()
+        row["hedge " + mkt] = hedge   # dollars of the market bought per $1 long and short
+        row["directly hedged BAB, " + mkt] = row["low minus high"] + hedge * markets[mkt][month]
+    rows.append(row)
+hedged = pd.DataFrame(rows).set_index("month")
+hedged.index = pd.PeriodIndex(hedged.index, freq="M")
+# step 6 uses the months after 2012
+hedged.set_index(hedged.index.to_timestamp()).to_parquet(os.path.join(DATA_DIR, "directly_hedged_bab.parquet"))
+
+dh = subsample(hedged, NV_START, NV_END)
+bab_nv = series["bab"]["bab"]
+hedge_versions = {"BAB": bab_nv,
+                  "directly hedged BAB, EW market": dh["directly hedged BAB, EW"],
+                  "directly hedged BAB, VW market": dh["directly hedged BAB, VW"]}
+test1b = strategy_table(hedge_versions, factors, models=("FF5", "FF6"))
+test1b["vol (%/yr)"] = [r.std() * np.sqrt(12) * 100 for r in hedge_versions.values()]
+test1b["corr with BAB"] = [r.corr(bab_nv) for r in hedge_versions.values()]
+test1b["avg hedge ($ of market)"] = [np.nan, dh["hedge EW"].mean(), dh["hedge VW"].mean()]
+save_table(test1b.round(2), "nv_test1b_directly_hedged")
+
+# does each version explain the other? (NV Table C.9, columns 4, 8, 9 and 10)
+rows = {}
+for mkt in ["EW", "VW"]:
+    r = dh["directly hedged BAB, " + mkt]
+    on_bab = regress(r, bab_nv.to_frame("BAB"))
+    bab_on = regress(bab_nv, r.to_frame("hedged"))
+    rows[f"{mkt} market"] = {
+        "alpha on BAB": on_bab.params["const"] * 100, "t(alpha on BAB)": on_bab.tvalues["const"],
+        "loading on BAB": on_bab.params["BAB"],
+        "BAB's alpha on it": bab_on.params["const"] * 100, "t(BAB's alpha)": bab_on.tvalues["const"],
+        "BAB's loading on it": bab_on.params["hedged"], "R2 (%)": on_bab.rsquared * 100,
+    }
+save_table(pd.DataFrame(rows).T.round(2), "nv_test1b_spanning")
 
 # --- Test 2: exposure to small stocks ------------------------------------------------
 
@@ -285,6 +351,20 @@ ax.set_ylabel("dollars per $1 of BAB (12m avg)")
 ax.set_title("BAB dollars held in the smallest stocks", loc="left")
 ax.legend()
 save_fig(fig, "fig3_nano_caps")
+
+# BAB vs the directly hedged versions, all scaled to BAB's volatility (NV Fig. 3)
+fig, ax = plt.subplots()
+styles = {"BAB": (GREY, ":"), "directly hedged BAB, EW market": (BLUE, "-"),
+          "directly hedged BAB, VW market": (ORANGE, "-.")}
+for name, r in hedge_versions.items():
+    scaled = r * bab_nv.std() / r.std()
+    color, style = styles[name]
+    ax.plot(scaled.index.to_timestamp(), (1 + scaled).cumprod(), color=color, linestyle=style, label=name)
+ax.set_yscale("log")
+ax.set_ylabel("value of $1 (log scale)")
+ax.set_title(f"BAB vs directly hedged BAB, {NV_START[:4]}-{NV_END[:4]}", loc="left")
+ax.legend()
+save_fig(fig, "fig8_directly_hedged_bab")
 
 # gross vs net cumulative returns
 s = series["bab"]

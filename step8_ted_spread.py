@@ -224,22 +224,11 @@ stock_dispersion = pd.DataFrame({
 })
 
 # realized one-month beta of each BAB leg: Dimson beta (today's plus yesterday's
-# market) from the leg's daily returns over the month it is held
-weights = pd.read_parquet(os.path.join(DATA_DIR, "bab_weights.parquet"))
-weights["month"] = pd.PeriodIndex(weights["month"], freq="M")
+# market) from the leg's daily returns over the month it is held (from step 3)
 mkt = ff["mktrf"].rename("mkt")
-leg_daily = []
-for year in range(int(TED_START[:4]), int(POST_END[:4]) + 1):
-    d = pd.read_parquet(os.path.join(DATA_DIR, "crsp_daily", f"{year}.parquet"), columns=["permno", "date", "ret"])
-    d["month"] = d["date"].dt.to_period("M")
-    d = d.dropna().merge(weights, on=["permno", "month"])
-    for leg in ["w_low", "w_high"]:
-        d[leg + "_ret"] = d[leg] * d["ret"]
-    day = d.groupby("date")[["w_low_ret", "w_high_ret", "w_low", "w_high"]].sum()
-    # stocks without a return that day drop out, so rescale by the weight that is left
-    leg_daily.append(pd.DataFrame({"low": day["w_low_ret"] / day["w_low"],
-                                   "high": day["w_high_ret"] / day["w_high"]}))
-leg_daily = pd.concat(leg_daily).sub(ff["rf"], axis=0).dropna()
+leg_daily = pd.read_parquet(os.path.join(DATA_DIR, "bab_legs_daily.parquet")).set_index("date")
+leg_daily = leg_daily.loc[leg_daily.index >= TED_START, ["low", "high"]]
+leg_daily = leg_daily.sub(ff["rf"], axis=0).dropna()
 leg_daily["mkt"] = mkt
 leg_daily["mkt lag"] = mkt.shift(1)
 

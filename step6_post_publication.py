@@ -2,10 +2,12 @@
 # (April 2012 to 2025)? FP was circulated from 2010 and published in 2014, so this
 # period is both out of sample and mostly after publication.
 
+import os
+
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from helpers import (BLUE, FP_END, GREY, NV_START, ORANGE, POST_END, POST_START,
+from helpers import (BLUE, DATA_DIR, FP_END, GREY, NV_START, ORANGE, POST_END, POST_START,
                      load_aqr_bab, load_bab, load_deciles, load_factors, plot_style,
                      portfolio_table, regress, save_fig, save_table, strategy_table, subsample)
 
@@ -14,6 +16,9 @@ aqr = load_aqr_bab()
 bab = load_bab("bab")
 bab_value = load_bab("bab_value")
 bab_cap = load_bab("bab_rank_cap")
+# NV's directly hedged BAB (built in step 5)
+hedged = pd.read_parquet(os.path.join(DATA_DIR, "directly_hedged_bab.parquet"))
+hedged.index = hedged.index.to_period("M")
 
 strategies = {
     "BAB (ours)": bab["bab"],
@@ -21,6 +26,8 @@ strategies = {
     "BAB value weighted terciles": bab_value["bab"],
     "BAB rank x cap weighted": bab_cap["bab"],
     "BAB rank x cap weighted, net": bab_cap["bab"] - bab_cap["cost"],
+    "directly hedged BAB, EW market": hedged["directly hedged BAB, EW"],
+    "directly hedged BAB, VW market": hedged["directly hedged BAB, VW"],
     "AQR BAB": aqr,
 }
 
