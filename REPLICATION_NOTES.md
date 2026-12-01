@@ -333,7 +333,7 @@ return uses the leg's start-of-month weights, and its one-month beta is a Dimson
   Section 2 of that paper uses Hasbrouck's (2009) Gibbs effective spreads (their estimates
   cover 1963-2013) and fills in stocks without an estimate with the nearest stock in size
   and idiosyncratic volatility rank. We fill missing Gibbs and Abdi-Ranaldo estimates with
-  the median of the stock's NYSE size decile that month instead. With Gibbs estimates our
+  the median of the stock's size decile (all stocks) that month instead. With Gibbs estimates our
   costs line up with NV (table above), so the gap in test 4 is down to the spread measure.
   NV (2022) don't say how they get costs for 2014-2019.
 - **Net alpha.** NV's net alpha is a "generalized alpha" that also charges trading
