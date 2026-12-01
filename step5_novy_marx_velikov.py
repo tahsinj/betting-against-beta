@@ -8,16 +8,19 @@
 #   Test 2  how many BAB dollars sit in nano caps and in each NYSE size decile
 #   Test 3  FP betas: OLS betas instead (our version and NV's), forecast accuracy,
 #           beta spreads from sorting on different estimators (NV Fig. 5), bias in
-#           the market's FP-beta, and BAB's beta at longer horizons
+#           the market's FP-beta (and the vol elasticity behind it), and BAB's beta
+#           at longer horizons
 #   Test 4  returns net of transaction costs (Abdi-Ranaldo spreads, Gibbs as a check)
 #   Test 5  is BAB spanned by profitability (RMW) and investment (CMA)?
 #   Also    our plain OLS t-stats next to Newey-West ones and NV's published ones
 
+import glob
 import os
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import statsmodels.api as sm
 
 from helpers import (BLUE, DATA_DIR, FP_START, GREY, MODELS, NV_END, NV_START, NW_LAGS, ORANGE,
                      POST_END, POST_START, alpha, load_bab, load_factors, plot_style, regress,
@@ -252,6 +255,77 @@ test3d = pd.Series({"mean market FP-beta": mb["market FP-beta"].mean(),
                     "t (NW, 60 lags)": fit.tvalues["log vol ratio"],
                     "R2": fit.rsquared})
 save_table(test3d.round(3).to_frame("value"), "nv_test3d_market_fp_beta")
+
+# (e) why the FP-beta moves with the vol ratio (our addition, related to NV Section
+# 4.3 and Fig. 7). The FP-beta uses 1-year volatilities but a 5-year correlation. If
+# each stock's 1y/5y vol ratio moved one for one with the market's, the two would
+# cancel. We estimate how much it actually moves (the elasticity gamma):
+#   change in log(vol_1y_i / vol_5y_i) = a_i + gamma * change in log(vol_1y_m / vol_5y_m)
+# Vols are std of daily log excess returns over the past 12 and 60 months (at least
+# 120 and 750 days, FP's minimums), worked out from monthly sums of x and x^2 so we
+# don't need a rolling window over every stock's daily returns.
+def window_vol(sums, months, min_days):
+    s = sums.rolling(months, min_periods=1).sum()
+    var = (s["x2"] - s["x"] ** 2 / s["n"]) / (s["n"] - 1)
+    return np.sqrt(var).where(s["n"] >= min_days)
+
+
+def monthly_sums(x, months):
+    df = pd.DataFrame({"x": x, "x2": x ** 2, "n": 1.0})
+    return df.groupby(months).sum()
+
+
+log_rf = np.log1p(ff["rf"])
+mkt_sums = monthly_sums(mkt, mkt.index.to_period("M"))
+mkt_change = np.log(window_vol(mkt_sums, 12, 120) / window_vol(mkt_sums, 60, 750)).diff()
+
+parts = []
+for f in sorted(glob.glob(os.path.join(DATA_DIR, "crsp_daily", "*.parquet"))):
+    d = pd.read_parquet(f, columns=["permno", "date", "ret"]).dropna()
+    d = d[d["ret"] > -1]
+    x = np.log1p(d["ret"]).values - log_rf.reindex(d["date"]).values
+    parts.append(monthly_sums(x, [d["permno"].values, d["date"].dt.to_period("M").values]))
+stock_sums = pd.concat(parts)   # one row per stock-month (each file is one year)
+
+
+def ratio_change(s):
+    s = s.droplevel(0)
+    # fill months with no trades with zeros so the windows are calendar months
+    s = s.reindex(pd.period_range(s.index.min(), s.index.max(), freq="M"), fill_value=0)
+    return np.log(window_vol(s, 12, 120) / window_vol(s, 60, 750)).diff()
+
+
+panel = stock_sums.groupby(level=0).apply(ratio_change).rename("stock").reset_index()
+panel.columns = ["permno", "month", "stock"]
+panel["market"] = mkt_change.reindex(panel["month"]).values
+panel = panel.replace([np.inf, -np.inf], np.nan).dropna()
+# a few stocks with almost no price changes give huge jumps in the ratio, so we
+# also show the result with the stock side winsorized at 1% / 99% each month
+by_month = panel.groupby("month")["stock"]
+panel["stock (winsorized)"] = panel["stock"].clip(by_month.transform(lambda s: s.quantile(0.01)),
+                                                  by_month.transform(lambda s: s.quantile(0.99)))
+
+
+def elasticity(start, end, col):
+    """Panel regression with stock fixed effects (demeaning within each stock).
+    Every stock has the same right hand side each month and the windows overlap, so
+    we use Driscoll-Kraay standard errors (12 lags), which allow for both."""
+    p = subsample(panel.set_index("month"), start, end).sort_index()
+    y = p[col] - p.groupby("permno")[col].transform("mean")
+    x = p["market"] - p.groupby("permno")["market"].transform("mean")
+    months = p.index.astype(int).values
+    res = sm.OLS(y.values, x.values).fit(cov_type="hac-groupsum",
+                                         cov_kwds={"time": months - months.min(), "maxlags": 12})
+    return {"gamma": res.params[0], "t (Driscoll-Kraay)": res.tvalues[0], "within R2": res.rsquared,
+            "stock-months": len(p), "stocks": p["permno"].nunique()}
+
+
+rows = {}
+for label, (start, end) in {"1968-2019 (NV)": (NV_START, NV_END), "1931-2012 (FP)": (FP_START, "2012-03"),
+                            "2012-2025": (POST_START, POST_END)}.items():
+    rows[label] = elasticity(start, end, "stock")
+    rows[label + ", winsorized"] = elasticity(start, end, "stock (winsorized)")
+save_table(pd.DataFrame(rows).T.round(3), "nv_test3g_vol_elasticity")
 
 # (d) BAB's beta at longer horizons (NV Table 4): small stocks react to the
 # market with a delay, so lagged market returns pick up extra exposure. The
