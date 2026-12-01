@@ -230,6 +230,7 @@ measure explains anything.
 | Test 3c | (our addition) | Do FP betas forecast next year's beta better than OLS betas, stock by stock? | `nv_test3c_beta_forecasts` |
 | Test 3f | Sec 4.1, Fig 5 | Realized beta spread from sorting stocks into 2 / 3 / 5 / 10 portfolios on four of NV's six estimators (FP, OLS 1-day, OLS 3-day, Dimson) | `nv_test3f_beta_sort_spreads` |
 | Test 3d | Sec 4.3, Fig 8 | The market's value weighted FP-beta (should be exactly 1) and how it moves with log(1y market vol / 5y market vol) | `nv_test3d_market_fp_beta`, `fig6_market_fp_beta` |
+| Test 3g | (our addition, related to Sec 4.3 and Fig 7) | Elasticity of each stock's log(1y vol / 5y vol) to the market's: why the FP-beta moves with the vol ratio | `nv_test3g_vol_elasticity` |
 | Test 3e | Sec 5, Table 5 specs 1-3 | BAB regressed on current and lagged market returns, and market x vol ratio | `nv_test3e_bab_lagged_beta` |
 | Test 4 | Sec 3.1, Table 2 (total only), Fig 4, Table C.10 | Turnover, trading costs, net returns, net FF5 alpha | `nv_test4_transaction_costs`, `fig4_net_of_costs` |
 | Test 4b | (our addition) | Same costs with Hasbrouck's Gibbs estimates, 1968-2009 | `nv_test4b_costs_gibbs_1968_2009` |
@@ -262,6 +263,26 @@ measure explains anything.
 | BAB market beta (Table 5 spec 1) | -0.06 [-1.93] | -0.06 [-2.09] | test3e |
 | BAB on market lag 1 / lag 2 | 0.16 / 0.12 | 0.16 / 0.11 | test3e |
 | Market x vol ratio (spec 3) | -0.13 [-4.61] | -0.10 [-3.17] | test3e |
+
+**Vol elasticity (test 3g, ours).** The FP-beta uses 1-year volatilities and a 5-year
+correlation. If each stock's 1y/5y vol ratio moved one for one with the market's, that
+mix wouldn't matter. We regress the monthly change in each stock's log(1y vol / 5y vol)
+on the change in the market's, with stock fixed effects and Driscoll-Kraay t-stats (12 lags):
+
+| Sample | gamma | within R2 |
+|---|---|---|
+| 1968-2019 | 0.312 [14.81] | 5.9% |
+| 1931 - Mar 2012 | 0.320 [17.54] | 6.6% |
+| Apr 2012 - 2025 | 0.350 [6.60] | 17.3% |
+
+Winsorizing the stock side at 1% / 99% each month gives the same gamma (0.308 for
+1968-2019). So when the market's ratio rises 1%, a stock's only rises about 0.3%, and
+its 1-year vol relative to the market's falls about 0.7% against the 5-year version.
+FP-betas are pushed down when market vol jumps, which is NV's explanation for the
+market FP-beta moving with the vol ratio. NV's own number (Sec 4.3, Fig 7) is a
+different regression: annual average stock vol as a multiple of market vol has an
+elasticity of -0.64 to market vol. Our 1 - gamma = 0.69 is in line with it, but it's
+not the same test.
 | Turnover (%/yr, avg of buys and sells) | 214.4 | 210.4 | test4 |
 | Trading cost: BAB | 0.58 | 0.40 | test4 |
 | Trading cost: BAB without smallest NYSE decile | 0.22 | 0.16 | test4 |
@@ -479,25 +500,28 @@ that do (`bonds_nv_checks_fp_sample`, `bonds_nv_checks_post_2012`, `bonds_leg_be
 BAB is long short bonds and short long bonds, with more dollars long, so it should gain
 when the yield curve steepens. FP only control for the bond market. We add the monthly
 change in the 2s10s slope (10-year minus 2-year zero yield from the Fed curve, in basis
-points). The Fed's 10-year yield starts in August 1971, so this starts in September 1971.
-BAB in % per month, plain OLS t-stats:
+points), and last month's slope level, demeaned so the alpha stays comparable (a
+steepener earns more just from holding it when the curve is already steep). The Fed's
+10-year yield starts in August 1971, so this starts in September 1971. BAB in % per
+month, plain OLS t-stats:
 
 | | Sep 1971 - Mar 2012 | Apr 2012 - Dec 2025 |
 |---|---|---|
 | Alpha, bond market only | 0.197 [5.40] | 0.071 [1.06] |
 | R2, bond market only | 0.0% | 2.7% |
-| Alpha, with 2s10s | 0.223 [9.45] | 0.100 [2.41] |
-| Bond market | -0.177 [-9.28] | 0.403 [8.66] |
-| Change in 2s10s (bp) | 0.024 [25.99] | 0.046 [16.23] |
-| R2 | 58.3% | 63.0% |
+| Alpha, with 2s10s | 0.225 [9.54] | 0.101 [2.47] |
+| Bond market | -0.183 [-9.56] | 0.393 [8.55] |
+| Change in 2s10s (bp) | 0.024 [26.13] | 0.047 [16.64] |
+| Lagged 2s10s level (bp, demeaned) | 0.0005 [2.37] | 0.0012 [2.48] |
+| R2 | 58.7% | 64.3% |
 
 - **Most of BAB's risk is a steepener bet.** A 100 bp steepening adds about 2.4% to BAB
   that month (4.6% after 2012, when the leverage is higher), and R2 goes from 0% to 58%.
 - **But the slope doesn't explain the return.** The curve didn't steepen on average, so
   the alpha stays (and its t-stat goes up, since a lot of the noise is gone).
-- We first also added the lagged level of the slope (a carry control). It was
-  significant (t about 2.4) but added under half a point of R2 and didn't change
-  anything else, so we left it out.
+- The lagged slope level (carry) is significant (t about 2.4) but small: a curve 100 bp
+  steeper than usual adds 0.05% a month before 2012. Without it the other numbers
+  barely change (alpha 0.223, R2 58.3% before 2012).
 
 ## 7. Our extension: the TED tests after 2012 and on Treasury BAB (step 8)
 
