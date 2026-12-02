@@ -5,11 +5,13 @@
 import os
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 
-from helpers import (BLUE, DATA_DIR, FP_END, GREY, NV_START, ORANGE, POST_END, POST_START,
+from helpers import (BLUE, DATA_DIR, FP_END, FP_START, GREY, NV_END, NV_START, ORANGE, POST_END, POST_START,
                      load_aqr_bab, load_bab, load_deciles, load_factors, plot_style,
-                     portfolio_table, regress, save_fig, save_table, strategy_table, subsample)
+                     portfolio_table, regress, save_fig, save_table, strategy_table, subsample,
+                     summary_stats)
 
 factors = load_factors()
 aqr = load_aqr_bab()
@@ -62,6 +64,45 @@ for weighting in ["ew", "vw"]:
     save_table(portfolio_table(subsample(excess, POST_START, POST_END),
                                subsample(dec_beta, POST_START, POST_END), factors),
                f"post_table3_deciles_{weighting}_2012_2025")
+
+# --- long-only market portfolios ----------------------------------------------------
+
+# Simple benchmarks: hold every stock in our CRSP universe, equally weighted or
+# weighted by last month's market cap. Our VW market should be close to Fama-French's
+# market factor. The gap between the two also matters for the directly hedged BAB,
+# which hedges with one or the other.
+crsp = pd.read_parquet(os.path.join(DATA_DIR, "crsp_monthly.parquet"), columns=["permno", "date", "ret", "cap"])
+crsp["month"] = crsp["date"].dt.to_period("M")
+crsp = crsp.sort_values(["permno", "month"])
+crsp["prev cap"] = crsp.groupby("permno")["cap"].shift(1)
+# only use last month's cap if last month is the month right before
+crsp.loc[crsp.groupby("permno")["month"].shift(1) != crsp["month"] - 1, "prev cap"] = np.nan
+crsp = crsp.dropna(subset=["ret"])
+
+ew = crsp.groupby("month")["ret"].mean()
+vw_stocks = crsp.dropna(subset=["prev cap"])
+vw = (vw_stocks["ret"] * vw_stocks["prev cap"]).groupby(vw_stocks["month"]).sum() \
+    / vw_stocks.groupby("month")["prev cap"].sum()
+markets = pd.DataFrame({"equal weighted": ew, "value weighted": vw}).sub(factors["rf"], axis=0).dropna()
+markets.set_index(markets.index.to_timestamp()).to_parquet(os.path.join(DATA_DIR, "market_returns.parquet"))
+
+rows = {}
+for period, (start, end) in {"1931-2012 (FP)": (FP_START, FP_END), "1968-2019 (NV)": (NV_START, NV_END),
+                             "1968-2012": (NV_START, FP_END), "2012-2025": (POST_START, POST_END)}.items():
+    m = subsample(markets, start, end)
+    for name in markets.columns:
+        stats = summary_stats(m[name])
+        rows[(period, name)] = {"mean": stats["mean"] * 100, "t": stats["t"], "vol (%/yr)": stats["vol"] * 100,
+                                "sharpe": stats["sharpe"], "months": stats["months"]}
+    diff = m["value weighted"] - m["equal weighted"]
+    stats = summary_stats(diff)
+    rows[(period, "value minus equal weighted")] = {"mean": stats["mean"] * 100, "t": stats["t"],
+                                                    "vol (%/yr)": stats["vol"] * 100,
+                                                    "sharpe": stats["sharpe"], "months": stats["months"]}
+    rows[(period, "value weighted")]["corr with FF market"] = m["value weighted"].corr(factors["mktrf"])
+table = pd.DataFrame(rows).T.round(2)
+table["months"] = table["months"].astype(int)
+save_table(table, "post_table4_market_portfolios")
 
 # --- figure: cumulative returns since publication -----------------------------------
 
