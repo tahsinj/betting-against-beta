@@ -466,6 +466,23 @@ most of the gap (about 0.3 of the 0.42% a month) comes from large stocks beating
 ones after 2012, not from a stronger low beta effect. It still has a significant FF6
 alpha, which is worth a sentence in the report but shouldn't be oversold.
 
+### Long-only market portfolios (`post_table4_market_portfolios`)
+
+Simple benchmarks: every stock in our CRSP universe, equally weighted or weighted by
+last month's market cap, in excess of the T-bill (monthly series in
+`data/market_returns.parquet`). Our VW market matches the Fama-French market factor
+(correlation 1.00, same mean to 0.004% a month), which is another check on our universe.
+
+| % per month | 1931 - Mar 2012 | 1968 - 2019 | 1968 - Mar 2012 | Apr 2012 - 2025 |
+|---|---|---|---|---|
+| Equal weighted: mean, Sharpe | 1.05 [4.36], 0.48 | 0.70 [2.96], 0.41 | 0.68 [2.54], 0.38 | 0.69 [1.54], 0.42 |
+| Value weighted: mean, Sharpe | 0.65 [3.75], 0.42 | 0.53 [2.95], 0.41 | 0.44 [2.16], 0.33 | 1.06 [3.25], 0.88 |
+| Value minus equal weighted | -0.40 [-3.55] | -0.17 [-1.34] | -0.24 [-1.69] | 0.38 [1.66] |
+
+Small stocks beat large ones before 2012 and the reverse after. This is the VW-minus-EW
+gap behind the directly hedged BAB flip above. (The 0.38 here has t = 1.66 instead of
+1.68 because the VW market needs last month's cap, which drops a few stock-months.)
+
 ## 6. Our extension: NV style checks on Treasury BAB (step 7)
 
 NV only look at stocks, so this is ours. Most of their points (nano caps, value
