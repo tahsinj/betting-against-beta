@@ -387,6 +387,8 @@ save_table(regression_table(series["bab"]["bab"], factors, ["CAPM", "FF3", "FF5"
 save_table(regression_table(series["bab_value"]["bab"], factors, ["CAPM", "FF3", "FF5", "FF6"]), "nv_test5b_value_bab_ff6")
 save_table(regression_table(series["bab"]["bab"] - series["bab"]["cost"], factors, ["CAPM", "FF3", "FF5", "FF6"]),
            "nv_test5c_net_bab_ff6")
+save_table(regression_table(series["bab_value"]["bab"] - series["bab_value"]["cost"], factors,
+                            ["CAPM", "FF3", "FF5", "FF6"]), "nv_test5d_net_value_bab_ff6")
 
 # --- t-stats: Newey-West vs plain OLS -------------------------------------------------
 

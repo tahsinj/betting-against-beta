@@ -234,7 +234,7 @@ measure explains anything.
 | Test 3e | Sec 5, Table 5 specs 1-3 | BAB regressed on current and lagged market returns, and market x vol ratio | `nv_test3e_bab_lagged_beta` |
 | Test 4 | Sec 3.1, Table 2 (total only), Fig 4, Table C.10 | Turnover, trading costs, net returns, net FF5 alpha | `nv_test4_transaction_costs`, `fig4_net_of_costs` |
 | Test 4b | (our addition) | Same costs with Hasbrouck's Gibbs estimates, 1968-2009 | `nv_test4b_costs_gibbs_1968_2009` |
-| Test 5 | Sec 2.1, Tables C.7 and C.8 | Is BAB explained by profitability (RMW) and investment (CMA)? FF3 / FF5 / FF6 regressions | `nv_test5_bab_ff6`, `nv_test5b_value_bab_ff6`, `nv_test5c_net_bab_ff6` |
+| Test 5 | Sec 2.1, Tables C.7 and C.8 | Is BAB explained by profitability (RMW) and investment (CMA)? FF3 / FF5 / FF6 regressions | `nv_test5_bab_ff6`, `nv_test5b_value_bab_ff6`, `nv_test5c_net_bab_ff6`, `nv_test5d_net_value_bab_ff6` |
 | t-stats | Tables C.7 and C.8 | Our plain OLS t-stats next to Newey-West ones and NV's | `nv_tstats_nw_vs_ols` |
 | TED test | Sec 4.4, Table 4 | Does TED volatility predict the FP-beta spread between BAB's legs (Panel A), and the legs' realized beta spread (Panel B)? | `step8_ted_spread.py`, `ted_nv_table4a_fp_beta_spread`, `ted_nv_table4b_realized_beta_spread` |
 | TED test F1 | Appendix F, Table F1 | Same as Panel A but on the std / mean absolute deviation of all stocks' FP-betas (see section 3, FP Tables 9 and 10) | `ted_nv_tablef1a_beta_std`, `ted_nv_tablef1b_beta_mad` |
@@ -251,6 +251,7 @@ measure explains anything.
 | Value weighted thirds: Sharpe | 0.48 | 0.49 | test1 |
 | Value weighted thirds: FF5 / FF6 alpha | 0.24 [1.68] / 0.14 [0.96] | 0.25 [1.77] / 0.15 [1.01] | test5b |
 | Value weighted thirds: RMW / CMA loading | 0.44 / 0.55 | 0.44 / 0.55 | test5b |
+| Value weighted thirds net of costs: CAPM / FF5 / FF6 alpha | - | 0.59 [3.91] / 0.17 [1.19] / 0.06 [0.43] | test5d |
 | BAB FF3 alpha | 0.94 [7.05] | 0.91 [6.95] | test5 |
 | BAB FF5 alpha | 0.65 [5.11] | 0.63 [5.02] | test5 |
 | BAB FF6 alpha | 0.51 [4.13] | 0.48 [3.96] | test5 |
