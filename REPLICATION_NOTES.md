@@ -232,7 +232,7 @@ measure explains anything.
 | Test 3d | Sec 4.3, Fig 8 | The market's value weighted FP-beta (should be exactly 1) and how it moves with log(1y market vol / 5y market vol) | `nv_test3d_market_fp_beta`, `fig6_market_fp_beta` |
 | Test 3g | (our addition, related to Sec 4.3 and Fig 7) | Elasticity of each stock's log(1y vol / 5y vol) to the market's: why the FP-beta moves with the vol ratio | `nv_test3g_vol_elasticity` |
 | Test 3e | Sec 5, Table 5 specs 1-3 | BAB regressed on current and lagged market returns, and market x vol ratio | `nv_test3e_bab_lagged_beta` |
-| Test 4 | Sec 3.1, Table 2 (total only), Fig 4, Table C.10 | Turnover, trading costs, net returns, net FF5 alpha | `nv_test4_transaction_costs`, `fig4_net_of_costs` |
+| Test 4 | Sec 3.1, Table 2 (total only), Fig 4, Table C.10 | Turnover, trading costs, net returns, net FF5 and FF6 alphas | `nv_test4_transaction_costs`, `fig4_net_of_costs` |
 | Test 4b | (our addition) | Same costs with Hasbrouck's Gibbs estimates, 1968-2009 | `nv_test4b_costs_gibbs_1968_2009` |
 | Test 5 | Sec 2.1, Tables C.7 and C.8 | Is BAB explained by profitability (RMW) and investment (CMA)? FF3 / FF5 / FF6 regressions | `nv_test5_bab_ff6`, `nv_test5b_value_bab_ff6`, `nv_test5c_net_bab_ff6`, `nv_test5d_net_value_bab_ff6` |
 | t-stats | Tables C.7 and C.8 | Our plain OLS t-stats next to Newey-West ones and NV's | `nv_tstats_nw_vs_ols` |

@@ -353,6 +353,7 @@ for v in ["bab", "bab_ex_nano", "bab_rank_cap", "bab_value"]:
     gross = s["bab"]
     net = s["bab"] - s["cost"]   # cost of rebalancing at the start of the month
     ff5_net, ff5_t = alpha(net, factors, "FF5")
+    ff6_net, ff6_t = alpha(net, factors, "FF6")
     rows[names[v]] = {
         "gross mean": gross.mean() * 100,
         # NV define turnover as the average of purchases and sales, per year
@@ -362,6 +363,7 @@ for v in ["bab", "bab_ex_nano", "bab_rank_cap", "bab_value"]:
         "t(net)": net.mean() / net.std() * np.sqrt(len(net)),
         "% of gross lost": s["cost"].mean() / gross.mean() * 100,
         "net FF5 alpha": ff5_net * 100, "t(FF5)": ff5_t,
+        "net FF6 alpha": ff6_net * 100, "t(FF6)": ff6_t,
     }
 save_table(pd.DataFrame(rows).T.round(2), "nv_test4_transaction_costs")
 
